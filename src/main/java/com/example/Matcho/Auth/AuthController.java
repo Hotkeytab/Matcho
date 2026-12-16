@@ -114,9 +114,10 @@ public class AuthController {
     public void password(Principal principal, @RequestBody PasswordChange input) {
         var user = users.findByUsername(principal.getName());
         String next = input.newPassword();
-        if (next == null || next.length() < 12 || next.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72
+        if (next == null || next.isBlank() || next.length() < 12 || next.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72
                 || input.currentPassword() == null || !encoder.matches(input.currentPassword(), user.getPassword()))
             throw new ResponseStatusException(BAD_REQUEST);
+        proof.invalidate(user);
         user.setPassword(encoder.encode(next));
         sessions.revokeAll(principal.getName());
     }

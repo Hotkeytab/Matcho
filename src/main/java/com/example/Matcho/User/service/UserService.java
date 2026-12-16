@@ -17,6 +17,7 @@ import com.example.Matcho.User.repository.UserRepository;
 @Service
 public class UserService {
     private final UserRepository userRepository;
+    private final com.example.Matcho.social.Contacts contacts;
     private final RoleRepository roleRepository;
     private final com.example.Matcho.Auth.Sessions sessions;
 
@@ -24,10 +25,13 @@ public class UserService {
      * Rassemble la gestion des comptes, des rôles et de la révocation.
      * @param userRepository dépôt des comptes
      * @param roleRepository dépôt des rôles
+     * @param contacts gestion centralisée du consentement mutuel
      * @param sessions service de sessions révocables
      */
     @Autowired
-    public UserService(UserRepository userRepository, RoleRepository roleRepository, com.example.Matcho.Auth.Sessions sessions) {
+    public UserService(UserRepository userRepository, RoleRepository roleRepository, com.example.Matcho.Auth.Sessions sessions,
+                       com.example.Matcho.social.Contacts contacts) {
+        this.contacts = contacts;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.sessions = sessions;
@@ -76,6 +80,11 @@ public class UserService {
                 userUpdates.getPhoneNumber(), userUpdates.getProfile() == null ? null : userUpdates.getProfile().getLocation()}) {
             if (value != null && (value.isBlank() || value.length() > 255))
                 throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST);
+        }
+        if (userUpdates.getCountry() != null) {
+            if (!userUpdates.getCountry().matches("[A-Za-z]{2}"))
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST);
+            existingUser.setCountry(userUpdates.getCountry().toUpperCase(java.util.Locale.ROOT));
         }
         if (userUpdates.getGender() != null && !userUpdates.getGender().isEmpty()) {
             existingUser.setGender(userUpdates.getGender());
@@ -166,44 +175,35 @@ public class UserService {
      */
     @org.springframework.transaction.annotation.Transactional
     public void deleteUser(Long id) {
-        userRepository.findById(id).ifPresent(user -> sessions.revokeAll(user.getUsername()));
-        userRepository.deleteById(id);
+        userRepository.findById(id).ifPresent(user -> {
+            sessions.revokeAll(user.getUsername());
+            contacts.forget(id);
+            userRepository.delete(user);
+        });
     }
     
     /**
-     * Ajoute une relation dans un seul sens. La messagerie privée exige aussi la relation réciproque.
+     * Crée une invitation. Son destinataire doit accepter depuis la route des demandes reçues.
      *
      * @param userId identifiant du compte
      * @param friendId identifiant du contact
      * @return compte après ajout du contact
      */
     public User addFriend(Long userId, Long friendId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found with id " + userId));
-        User friend = userRepository.findById(friendId)
-                .orElseThrow(() -> new RuntimeException("Friend not found with id " + friendId));
-
-        user.getFriends().add(friend);
-
-        return userRepository.save(user);
+        contacts.invite(userId, friendId);
+        return getUserById(userId);
     }
     
     /**
-     * Retire le contact du titulaire sans effacer les anciens messages de la conversation.
+     * Retire les deux liens sans effacer les anciens messages de la conversation.
      *
      * @param userId identifiant du compte
      * @param friendId identifiant du contact
      * @return compte après suppression du contact
      */
     public User removeFriend(Long userId, Long friendId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found with id " + userId));
-        User friend = userRepository.findById(friendId)
-                .orElseThrow(() -> new RuntimeException("Friend not found with id " + friendId));
-
-        user.getFriends().remove(friend);
-
-        return userRepository.save(user);
+        contacts.remove(userId, friendId);
+        return getUserById(userId);
     }
 
 }

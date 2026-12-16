@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 class BackendTest {
     @org.springframework.boot.test.mock.mockito.MockBean org.springframework.mail.javamail.JavaMailSender mail;
+    @org.springframework.boot.test.mock.mockito.MockBean com.example.Matcho.messages.LocalTranslator translator;
     @Autowired MatchingService matches;
     @Autowired WalletService wallet;
     @Autowired UserRepository users;
@@ -58,18 +59,21 @@ class BackendTest {
 
     @Test
     void privateSignalsAndRoomClosure() {
-        assertTrue(matches.join(1).isEmpty());
-        assertTrue(matches.join(1).isEmpty());
-        var call = matches.join(2).orElseThrow();
-        assertEquals(1, call.peer());
-        assertEquals(call.room(), matches.join(1).orElseThrow().room());
+        // Comptes dédiés : des identifiants fixes dépendraient des blocages créés par d’autres tests.
+        long a = account(), b = account(), c = account();
+        assertTrue(matches.join(a).isEmpty());
+        assertTrue(matches.join(a).isEmpty());
+        var call = matches.join(b).orElseThrow();
+        assertEquals(a, call.peer());
+        assertEquals(call.room(), matches.join(a).orElseThrow().room());
         var signal = new MatchingService.Signal(MatchingService.Kind.OFFER, "sdp");
-        matches.send(2, call.room(), signal);
-        assertThrows(ResponseStatusException.class, () -> matches.receive(3, call.room()));
-        assertEquals(signal, matches.receive(1, call.room()).get(0));
-        assertTrue(matches.receive(1, call.room()).isEmpty());
-        matches.leave(1);
-        assertThrows(ResponseStatusException.class, () -> matches.send(2, call.room(), signal));
+        matches.send(b, call.room(), signal);
+        assertThrows(ResponseStatusException.class, () -> matches.receive(c, call.room()));
+        assertEquals(signal, matches.receive(a, call.room()).get(0));
+        assertTrue(matches.receive(a, call.room()).isEmpty());
+        matches.leave(a);
+        assertThrows(ResponseStatusException.class, () -> matches.send(b, call.room(), signal));
+        matches.leave(b);
     }
 
     @Test
@@ -270,6 +274,24 @@ class BackendTest {
         mvc.perform(get("/api/auth/sessions").header("Authorization", auth)).andExpect(status().isUnauthorized());
     }
 
+    /** Un compte avec profil et contacts dans les deux sens doit pouvoir être supprimé sans violer de clé étrangère. */
+    @Test void accountWithProfileAndContactsCanBeDeleted() throws Exception {
+        long id = account();
+        long peer = account();
+        String auth = "Bearer " + login(id).get("jwt").asText();
+        mvc.perform(post("/api/profiles").header("Authorization", auth).contentType("application/json")
+                .content("{\"bio\":\"bye\"}")).andExpect(status().isOk());
+        add(id, peer);
+        add(peer, id);
+        mvc.perform(delete("/api/users/" + id).header("Authorization", auth)).andExpect(status().isNoContent());
+        org.junit.jupiter.api.Assertions.assertTrue(users.findById(id).isEmpty());
+        org.junit.jupiter.api.Assertions.assertEquals(0, jdbc.queryForObject(
+                "select count(*) from profiles where user_id=?", Integer.class, id));
+        org.junit.jupiter.api.Assertions.assertEquals(0, jdbc.queryForObject(
+                "select count(*) from friendships where user_id=? or friend_id=?", Integer.class, id, id));
+        org.junit.jupiter.api.Assertions.assertTrue(users.findById(peer).isPresent());
+    }
+
     @Test void adminListsAndRoomsArePrivate() throws Exception {
         var member = user(name(account()));
         for (String path : java.util.List.of("/api/users", "/api/users/email/x", "/api/users/phone/1",
@@ -373,7 +395,8 @@ class BackendTest {
     @TestFactory
     java.util.List<DynamicTest> accessPolicyForEveryRoute() {
         var tests = new java.util.ArrayList<DynamicTest>();
-        var publicPaths = java.util.Set.of("/api/authenticate", "/api/auth/refresh", "/api/users/register");
+        var publicPaths = java.util.Set.of("/api/authenticate", "/api/auth/refresh", "/api/users/register",
+                "/api/auth/password/forgot", "/api/auth/password/reset");
         routes.getHandlerMethods().forEach((mapping, handler) -> {
             for (String pattern : mapping.getPatternValues()) {
                 if (!pattern.startsWith("/api/")) continue;
@@ -414,6 +437,289 @@ class BackendTest {
         for (int attempt = 1; attempt <= 6; attempt++) {
             mvc.perform(post("/api/authenticate").contentType("application/json").content(body))
                     .andExpect(status().is(attempt == 6 ? 429 : 401));
+        }
+    }
+
+    @Test void passwordRecoveryIsSingleUse() throws Exception {
+        long id = account();
+        String bearer = "Bearer " + login(id).get("jwt").asText();
+        var body = new java.util.HashMap<String,String>();
+        body.put("email", name(id) + "@example.org");
+        mvc.perform(post("/api/auth/password/forgot").contentType("application/json").content(mapper.writeValueAsBytes(body)))
+                .andExpect(status().isAccepted());
+        body.put("code",code());
+        body.put("newPassword","replacement phrase");
+        for (int result : new int[]{204,401})
+            mvc.perform(post("/api/auth/password/reset").contentType("application/json").content(mapper.writeValueAsBytes(body)))
+                    .andExpect(status().is(result));
+        mvc.perform(get("/api/auth/sessions").header("Authorization",bearer)).andExpect(status().isUnauthorized());
+        assertTrue(encoder.matches("replacement phrase",users.findById(id).orElseThrow().getPassword()));
+    }
+
+    @Test void invitationPrivacyAndBlocking() throws Exception {
+        long a=account(), b=account();
+        var alice=user(name(a));
+        var bob=user(name(b));
+        String request="/api/friends/"+a;
+        mvc.perform(post("/api/friends/"+b).with(alice)).andExpect(status().isNoContent());
+        mvc.perform(put(request+"?accept=false").with(bob)).andExpect(status().isNoContent());
+        mvc.perform(put(request+"?accept=true").with(bob)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/friends/"+b).with(alice)).andExpect(status().isNoContent());
+        mvc.perform(put(request+"?accept=true").with(bob)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/friends").with(alice)).andExpect(jsonPath("$.friends[0]").value((int)b));
+        mvc.perform(put("/api/presence").with(bob)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/presence/"+b).with(alice)).andExpect(content().string("true"));
+        mvc.perform(put("/api/preferences").with(bob).contentType("application/json").content("{\"showPresence\":false}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/presence/"+b).with(alice)).andExpect(content().string("false"));
+        mvc.perform(put("/api/blocks/"+b).with(alice)).andExpect(status().isNoContent());
+        send(b,a,"test").andExpect(status().isForbidden());
+        mvc.perform(post(request).with(bob)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/blocks/"+b).with(alice)).andExpect(status().isNoContent());
+        send(b,a,"test").andExpect(status().isForbidden());
+        mvc.perform(post(request).with(bob)).andExpect(status().isNoContent());
+    }
+
+    @Test void filtersHistoryAndFavorites() throws Exception {
+        long a=account(), b=account(), c=account();
+        var member=users.findById(b).orElseThrow();
+        member.setCountry("FR");
+        member.setGender("female");
+        member.setDateOfBirth(java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusYears(25));
+        users.save(member);
+        mvc.perform(put("/api/preferences").with(user(name(a))).contentType("application/json")
+                .content("{\"country\":\"fr\",\"gender\":\"female\",\"minAge\":23,\"maxAge\":26}")).andExpect(status().isOk());
+        try {
+            assertTrue(matches.join(a).isEmpty());
+            assertTrue(matches.join(c).isEmpty());
+            matches.leave(c);
+            var pair=matches.join(b).orElseThrow();
+            assertEquals(a,pair.peer());
+            String path="/api/encounters/"+pair.room();
+            mvc.perform(patch(path).with(user(name(c))).contentType("application/json").content("{\"favorite\":true}"))
+                    .andExpect(status().isNotFound());
+            mvc.perform(patch(path).with(user(name(a))).contentType("application/json").content("{\"favorite\":true,\"liked\":true}"))
+                    .andExpect(status().isOk());
+            mvc.perform(get("/api/encounters?favorites=true").with(user(name(a))))
+                    .andExpect(jsonPath("$[0].liked").value(true)).andExpect(jsonPath("$[0].peer").value((int)b));
+            mvc.perform(get("/api/encounters?favorites=true").with(user(name(b)))).andExpect(jsonPath("$").isEmpty());
+        } finally {
+            matches.leave(a);
+            matches.leave(b);
+            matches.leave(c);
+        }
+    }
+
+    @Test void loginAndMeExposeOwnIdentity() throws Exception {
+        long id = account();
+        var tokens = login(id);
+        assertEquals(id, tokens.get("userId").asLong());
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + tokens.get("jwt").asText()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value((int) id))
+                .andExpect(jsonPath("$.username").value(name(id))).andExpect(jsonPath("$.videoAllowed").value(false))
+                .andExpect(jsonPath("$.password").doesNotExist());
+    }
+
+    @Test void memberCardsFollowRelationships() throws Exception {
+        long a=account(), b=account(), stranger=account();
+        var member=users.findById(b).orElseThrow();
+        member.setCountry("FR");
+        member.setDateOfBirth(java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusYears(25).minusDays(1));
+        users.save(member);
+        mvc.perform(get("/api/members/" + b).with(user(name(a)))).andExpect(status().isNotFound());
+        try {
+            assertTrue(matches.join(a).isEmpty());
+            assertEquals(a, matches.join(b).orElseThrow().peer());
+        } finally {
+            matches.leave(a);
+            matches.leave(b);
+        }
+        // Déjà rencontré : la fiche reste consultable après l’appel, sans nom réel ni date de naissance.
+        mvc.perform(get("/api/members/" + b).with(user(name(a)))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value(name(b))).andExpect(jsonPath("$.age").value(25))
+                .andExpect(jsonPath("$.country").value("FR")).andExpect(jsonPath("$.friend").value(false))
+                .andExpect(jsonPath("$.firstName").doesNotExist()).andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.dateOfBirth").doesNotExist());
+        mvc.perform(get("/api/members/" + b).with(user(name(stranger)))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/members?ids=" + b + "," + stranger).with(user(name(a))))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value((int) b));
+        mvc.perform(put("/api/blocks/" + a).with(user(name(b)))).andExpect(status().is2xxSuccessful());
+        mvc.perform(get("/api/members/" + b).with(user(name(a)))).andExpect(status().isNotFound());
+    }
+
+    @Test void mutualLikeCreatesMatch() throws Exception {
+        long a=account(), b=account();
+        java.util.UUID room;
+        try {
+            assertTrue(matches.join(a).isEmpty());
+            var pair=matches.join(b).orElseThrow();
+            assertEquals(a, pair.peer());
+            room=pair.room();
+        } finally {
+            matches.leave(a);
+            matches.leave(b);
+        }
+        String path="/api/encounters/"+room;
+        mvc.perform(patch(path).with(user(name(a))).contentType("application/json").content("{\"liked\":true}"))
+                .andExpect(jsonPath("$.friend").value(false));
+        // Le like reste privé : aucune alerte tant qu’il n’est pas réciproque.
+        assertEquals(0, jdbc.queryForObject("select count(*) from member_notices where recipient=? and kind='MATCH'", Integer.class, b));
+        mvc.perform(patch(path).with(user(name(b))).contentType("application/json").content("{\"liked\":true}"))
+                .andExpect(jsonPath("$.friend").value(true));
+        mvc.perform(get("/api/friends").with(user(name(a)))).andExpect(jsonPath("$.friends[0]").value((int) b));
+        for (long id : new long[]{a, b})
+            assertEquals(1, jdbc.queryForObject("select count(*) from member_notices where recipient=? and kind='MATCH'", Integer.class, id));
+        mvc.perform(get("/api/encounters").with(user(name(a)))).andExpect(jsonPath("$[0].friend").value(true));
+        send(a, b, "Salut !").andExpect(status().isCreated());
+    }
+
+    private long videoAccount() {
+        var member=users.findById(account()).orElseThrow();
+        member.confirmEmail();
+        member.setDateOfBirth(java.time.LocalDate.of(1990,1,1));
+        return users.save(member).getId();
+    }
+
+    @Test void friendsMustAcceptVideoCall() throws Exception {
+        long a=videoAccount(), b=videoAccount();
+        var alice=user(name(a));
+        var bob=user(name(b));
+        mvc.perform(post("/api/calls/"+b).with(alice)).andExpect(status().isForbidden());
+        add(a,b);
+        add(b,a);
+        var init=mvc.perform(post("/api/calls/"+b).with(alice)).andExpect(status().isOk()).andReturn();
+        var id=mapper.readTree(init.getResponse().getContentAsString()).get("id").asText();
+        var path="/api/calls/"+id+"/accept";
+        mvc.perform(post(path).with(alice)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/calls").with(bob)).andExpect(jsonPath("$.id").value(id));
+        try {
+            var accepted=mvc.perform(post(path).with(bob)).andExpect(status().isOk()).andReturn();
+            String room=mapper.readTree(accepted.getResponse().getContentAsString()).get("room").asText();
+            mvc.perform(get("/api/calls/active").with(alice)).andExpect(jsonPath("$.room").value(room))
+                    .andExpect(jsonPath("$.initiator").value(true));
+            mvc.perform(post(path).with(bob)).andExpect(status().isNotFound());
+        } finally {
+            matches.leave(a);
+        }
+    }
+
+    @Test void picturesAndVoiceArePrivate() throws Exception {
+        long a=account(), b=account(), stranger=account();
+        add(a,b);
+        add(b,a);
+        var bytes=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(16,16,1),"png",bytes);
+        var photo=new org.springframework.mock.web.MockMultipartFile("file","image.png","image/png",bytes.toByteArray());
+        var alice=user(name(a));
+        var bob=user(name(b));
+        mvc.perform(multipart(org.springframework.http.HttpMethod.PUT,"/api/photo").file(photo).with(alice))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/photo/"+a).with(bob)).andExpect(content().contentType("image/jpeg"));
+        mvc.perform(get("/api/photo/"+a).with(user(name(stranger)))).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/photo").with(alice)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/photo/"+a).with(alice)).andExpect(status().isNotFound());
+        String path="/api/messages/"+b+"/media";
+        mvc.perform(multipart(path).file(photo).param("kind","VOICE").with(alice)).andExpect(status().isUnsupportedMediaType());
+        var audio=new java.io.ByteArrayOutputStream();
+        var fmt=new javax.sound.sampled.AudioFormat(16000,16,1,true,false);
+        try(var stream=new javax.sound.sampled.AudioInputStream(new java.io.ByteArrayInputStream(new byte[3200]),fmt,1600)) {
+            javax.sound.sampled.AudioSystem.write(stream,javax.sound.sampled.AudioFileFormat.Type.WAVE,audio);
+        }
+        var voice=new org.springframework.mock.web.MockMultipartFile("file","sound.wav","audio/wav",audio.toByteArray());
+        for (String kind:java.util.List.of("PHOTO","VOICE")) {
+            var result=mvc.perform(multipart(path).file(kind.equals("VOICE")?voice:photo).param("kind",kind).with(alice))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value(kind)).andReturn();
+            String url=mapper.readTree(result.getResponse().getContentAsString()).get("body").asText();
+            mvc.perform(get(url).with(bob)).andExpect(content().contentType(kind.equals("VOICE")?"audio/wav":"image/jpeg"));
+            mvc.perform(get(url).with(user(name(stranger)))).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test void animatedGiftIsChargedOnce() throws Exception {
+        long a=account(), b=account();
+        add(a,b);
+        add(b,a);
+        var alice=user(name(a));
+        String key=UUID.randomUUID().toString();
+        wallet.creditVerifiedPurchase(a,key,"test",100);
+        for (int attempt=0;attempt<2;attempt++) {
+            mvc.perform(post("/api/messages/"+b+"/gifts?gift=star").with(alice).header("Idempotency-Key",key))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.kind").value("GIFT"));
+        }
+        assertEquals(90,wallet.statement(a).balance());
+        assertEquals(10,wallet.statement(b).balance());
+        mvc.perform(post("/api/messages/"+b+"/gifts?gift=heart").with(alice).header("Idempotency-Key",key))
+                .andExpect(status().isConflict());
+        for (String gift : java.util.List.of("heart","star"))
+            mvc.perform(get("/api/gifts/"+gift+".svg").with(alice)).andExpect(status().isOk())
+                    .andExpect(content().string(org.hamcrest.Matchers.containsString("animateTransform")));
+    }
+
+    @Test void reconnectReadsPrivateNotificationCursor() throws Exception {
+        long a=account(), b=account(), c=account();
+        add(a,b);
+        add(b,a);
+        send(a,b,"first").andExpect(status().isCreated());
+        var first=mvc.perform(get("/api/notifications").with(user(name(b)))).andExpect(jsonPath("$.unread").value(1))
+                .andExpect(jsonPath("$.items[0].kind").value("MESSAGE")).andReturn();
+        long cursor=mapper.readTree(first.getResponse().getContentAsString()).get("items").get(0).get("id").asLong();
+        send(a,b,"second").andExpect(status().isCreated());
+        mvc.perform(put("/api/notifications/read?through="+cursor).with(user(name(c)))).andExpect(content().string("0"));
+        mvc.perform(put("/api/notifications/read?through="+cursor).with(user(name(b)))).andExpect(content().string("1"));
+        mvc.perform(get("/api/notifications").with(user(name(b)))).andExpect(jsonPath("$.unread").value(1));
+        mvc.perform(put("/api/preferences").with(user(name(b))).contentType("application/json")
+                .content("{\"notifications\":false}")).andExpect(status().isOk());
+        send(a,b,"silent").andExpect(status().isCreated());
+        mvc.perform(get("/api/notifications").with(user(name(b)))).andExpect(jsonPath("$.unread").value(1));
+    }
+
+    @Test void translationNeedsBothConsentsAndPreservesOriginal() throws Exception {
+        long a=account(), b=account();
+        add(a,b);
+        add(b,a);
+        String optIn="{\"language\":\"fr\",\"translation\":true}";
+        mvc.perform(put("/api/preferences").with(user(name(b))).contentType("application/json").content(optIn))
+                .andExpect(status().isOk());
+        send(a,b,"private").andExpect(status().isCreated());
+        org.mockito.Mockito.verifyNoInteractions(translator);
+        mvc.perform(put("/api/preferences").with(user(name(a))).contentType("application/json").content(optIn))
+                .andExpect(status().isOk());
+        org.mockito.Mockito.when(translator.translate("hello","fr")).thenReturn("bonjour");
+        send(a,b,"hello").andExpect(status().isCreated());
+        org.awaitility.Awaitility.await().atMost(5,TimeUnit.SECONDS).untilAsserted(() ->
+            mvc.perform(get("/api/messages/"+a).with(user(name(b))))
+                .andExpect(jsonPath("$[0].translation").value("bonjour")).andExpect(jsonPath("$[0].body").value("hello")));
+        mvc.perform(get("/api/messages/"+b).with(user(name(a)))).andExpect(jsonPath("$[0].translation").doesNotExist());
+        org.mockito.Mockito.verify(translator).translate("hello","fr");
+        org.mockito.Mockito.verifyNoMoreInteractions(translator);
+    }
+
+    @Test void blockedPairCannotMeetUntilBothHaveUnblocked() throws Exception {
+        long a=account(), b=account();
+        var alice=user(name(a));
+        var bob=user(name(b));
+        mvc.perform(put("/api/blocks/"+b).with(alice)).andExpect(status().isNoContent());
+        mvc.perform(put("/api/blocks/"+a).with(bob)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/blocks/"+b).with(alice)).andExpect(status().isNoContent());
+        try {
+            matches.join(a);
+            assertTrue(matches.join(b).isEmpty());
+            matches.leave(a);
+            matches.leave(b);
+            mvc.perform(delete("/api/blocks/"+a).with(bob)).andExpect(status().isNoContent());
+            matches.join(a);
+            assertEquals(a,matches.join(b).orElseThrow().peer());
+        } finally {
+            matches.leave(a);
+            matches.leave(b);
+        }
+    }
+
+    @Test void invalidPreferenceRangesAndMissingLanguageAreRejected() throws Exception {
+        var member=user(name(account()));
+        for (String invalid : java.util.List.of("{\"minAge\":17}", "{\"minAge\":31,\"maxAge\":30}", "{\"translation\":true}")) {
+            mvc.perform(put("/api/preferences").with(member).contentType("application/json").content(invalid))
+                    .andExpect(status().isBadRequest());
         }
     }
 }

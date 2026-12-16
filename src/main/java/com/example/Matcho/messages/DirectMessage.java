@@ -21,11 +21,35 @@ public class DirectMessage {
     private String body;
     private Instant sentAt;
     private Instant readAt;
+    private String kind;
+    @Column(unique=true)
+    private String giftReference;
+    @Column(length=8000)
+    private String translatedBody;
+    private String targetLanguage;
+
+    /** Projection de lecture qui réserve la traduction au destinataire. */
+    public record View(Long id,long sender,long recipient,String body,Instant sentAt,Instant readAt,
+                       String kind,String translation,String language) {}
+
+    View view(long member) {
+        return new View(id,sender,recipient,body,sentAt,readAt,getKind(),
+                member==recipient?translatedBody:null,member==recipient?targetLanguage:null);
+    }
+
+    /**
+     * Type de rendu, avec reprise des anciens messages texte.
+     *
+     * @return type du contenu ou TEXT pour un ancien message
+     */
+    public String getKind() { return kind==null ? "TEXT" : kind; }
 
     /** Constructeur réservé au chargement par JPA. */
     protected DirectMessage() {}
 
-    DirectMessage(long sender, long recipient, String body) {
+    DirectMessage(long sender, long recipient, String kind, String body, String reference) {
+        this.kind=kind;
+        this.giftReference=reference;
         this.sender = sender;
         this.recipient = recipient;
         this.body = body;

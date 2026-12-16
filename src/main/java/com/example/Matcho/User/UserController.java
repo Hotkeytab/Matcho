@@ -68,7 +68,7 @@ public class UserController {
             errors.add("Invalid username");
         if (user.getEmail() != null && (!user.getEmail().matches("[^@ ]+@[^@ ]+[.][^@ ]+") || user.getEmail().length() > 254))
             errors.add("Invalid email");
-        if (user.getPassword() != null && (user.getPassword().length() < 12 ||
+        if (user.getPassword() != null && (user.getPassword().isBlank() || user.getPassword().length() < 12 ||
                 user.getPassword().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72))
             errors.add("Password length must be at least 12 characters and at most 72 bytes");
         if (user.getUsername() == null || user.getUsername().isEmpty()) {
@@ -205,7 +205,7 @@ public class UserController {
     }
 
     /**
-     * ID personnel et ID du contact. Ajoute le contact unilatéralement et retourne le compte.
+     * ID personnel et ID du contact. Envoie une invitation et retourne le compte.
      *
      * @param userId identifiant du compte
      * @param friendId identifiant du contact

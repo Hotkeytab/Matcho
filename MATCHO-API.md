@@ -27,12 +27,18 @@ Vérifier sur une copie de MySQL avant de migrer. L’environnement de test util
   dateOfBirth ISO optionnelle. Aucun rôle ni solde fourni n’est accepté.
 - POST /api/authenticate reçoit username et password. Un administrateur reçoit
   202 et répète la requête avec code reçu par courriel. Une réussite renvoie
-  jwt, refreshToken, sessionId, expiresAt, userName et rolename.
+  jwt, refreshToken, sessionId, expiresAt, userName, rolename et userId.
+- GET /api/me retourne le compte connecté : id, username, email, emailVerified,
+  firstName, lastName, gender, country, dateOfBirth, age, phoneNumber, coins, role,
+  videoAllowed (adresse confirmée et 18 ans déclarés), profileId, bio et photoUrl.
+  À charger au démarrage. Utiliser id pour PUT /api/users/{id} et profileId pour
+  PUT /api/profiles/{id}.
 - POST /api/auth/refresh reçoit refreshToken. Conserver atomiquement la nouvelle
   paire côté client, un seul renouvellement simultané. JWT_SECONDS vaut 900
   par défaut. MATCHO_REFRESH_DAYS vaut 30 à partir de la connexion initiale.
-  La rotation invalide la génération précédente et ferme les flux associés.
-  Reconnecter les sockets et flux SSE. Une rencontre en cours peut être interrompue.
+  La rotation HTTP ferme les flux associés à l’ancienne génération. Pendant un
+  appel, utiliser la commande WebSocket REFRESH décrite ci-dessous à la place.
+  Rouvrir le flux SSE après toute rotation.
 - GET /api/auth/sessions retourne les appareils (User-Agent déclaré), id,
   createdAt et expiresAt. DELETE /api/auth/sessions/{id} révoque un appareil.
   DELETE /api/auth/sessions les révoque tous. POST /api/auth/logout ferme la session.
@@ -69,7 +75,9 @@ sur /ws est désactivé par défaut. Ne pas activer legacy-stomp en production.
 Envoyer un objet JSON par trame texte (64 Kio maximum). Exemple de parcours
 
 1. Envoyer `{"type":"JOIN"}`. WAITING signifie que la recherche est en cours.
-   MATCHED contient match.room, match.peer et match.initiator. Attendre MATCHED
+   MATCHED contient match.room, match.peer, match.initiator et peer, la fiche
+   publique du partenaire (voir Fiches des membres) à afficher sur la vidéo. Si peer
+   vaut null, appeler GET /api/members/{match.peer}. Attendre MATCHED
    avant de créer la connexion WebRTC. Envoyer `{"type":"PING"}` toutes les
    20 secondes en recherche ou en appel. Le serveur répond PONG.
 2. Appeler GET /api/matches/ice avec le JWT. Utiliser iceServers pour WebRTC.
@@ -134,8 +142,9 @@ remboursements et renouvellements restent à connecter avant toute vente.
 
 ## Messagerie privée hors appel
 
-Utiliser le JWT du compte actif. Les deux personnes doivent s’ajouter mutuellement
-avec PUT /api/users/{userId}/addFriend/{friendId}. Un signalement de rencontre ou
+Utiliser le JWT du compte actif. Une invitation doit être acceptée. La route
+historique PUT /api/users/{userId}/addFriend/{friendId} crée une demande et ne
+remplace pas la décision du destinataire. Un signalement de rencontre ou
 le retrait du contact empêche les nouveaux envois dans les deux sens.
 Chaque participant conserve son historique. Les messages TEXT des appels restent
 éphémères et ne sont pas copiés ici.
@@ -149,8 +158,175 @@ Chaque participant conserve son historique. Les messages TEXT des appels restent
 - PUT /api/messages/{peer}/read?through=123 marque uniquement les messages reçus
   jusqu’à l’identifiant affiché inclus et renvoie le nombre de modifications.
 - GET /api/messages/events ouvre un flux SSE authentifié (5 par compte au maximum).
-  Recharger la liste sur ready et message. Reconnecter à la fermeture (60 secondes
-  maximum par connexion). Les notifications sont locales à l’instance et sans contenu.
-  Hors connexion, synchroniser par GET au retour dans l’application.
+  Recharger la boîte sur ready et message. Reconnecter à la fermeture (60 secondes
+  maximum par connexion). Les signaux SSE sont locaux à l’instance et sans contenu.
+  Voir la synchronisation des alertes persistées ci-dessous.
 
 Prévoir la table direct_messages et ses deux index en migration MySQL avant déploiement.
+
+## Récupération du mot de passe
+
+Ces deux routes publiques utilisent le canal SMTP de confirmation.
+
+- POST /api/auth/password/forgot avec {"email":"membre@example.org"} retourne
+  202 même si le compte est inconnu, 503 si SMTP n’est pas configuré, 429 au quota.
+- POST /api/auth/password/reset avec email, code et newPassword (12 caractères au
+  minimum et 72 octets au maximum). Le code de récupération, distinct de la
+  confirmation d’adresse, expire après dix minutes. Une réussite renvoie 204
+  et révoque toutes les sessions. Un code invalide ou utilisé donne 401.
+
+## Préférences et présence
+
+GET /api/preferences lit les réglages. PUT /api/preferences remplace entièrement
+l’objet. Envoyer les trois booléens à chaque modification. Exemple complet
+
+```json
+{
+  "country": "FR",
+  "gender": null,
+  "minAge": 21,
+  "maxAge": 39,
+  "language": "fr",
+  "translation": false,
+  "notifications": true,
+  "showPresence": true
+}
+```
+
+Les filtres correspondent au partenaire recherché. Une valeur null enlève le
+critère. Le pays personnel se définit par PUT /api/users/{id} avec country sur
+deux lettres. L’âge est calculé en UTC sur la date déclarée. Les bornes de 18
+à 120 sont inclusives. Un critère actif refuse une donnée absente. La sélection
+aléatoire vérifie les deux profils. Après modification des préférences en
+attente, refaire JOIN. Une rencontre active continue.
+
+- PUT /api/presence prolonge la présence de 60 s. Renouveler toutes les 20 s
+  tant que l’application est au premier plan. Les trames vidéo la prolongent aussi.
+- DELETE /api/presence signale le passage hors ligne.
+- GET /api/presence/{peer} retourne un booléen aux amis uniquement. La présence
+  masquée et l’état hors ligne donnent tous deux false.
+
+## Invitations, exclusion et historique
+
+- GET /api/friends renvoie incoming, outgoing et friends (listes d’identifiants).
+- POST /api/friends/{peer} invite, PUT /api/friends/{peer}?accept=true accepte
+  et accept=false refuse. DELETE /api/friends/{peer} annule ou retire les deux
+  liens. Succès 204. Une demande inverse en attente donne 409 lors du POST.
+- GET /api/blocks liste ses blocages. PUT /api/blocks/{peer} interrompt la
+  rencontre de cette paire et retire les contacts. DELETE /api/blocks/{peer}
+  retire uniquement sa propre décision. Une nouvelle invitation reste nécessaire.
+  Le signalement est indépendant et conserve son effet d’exclusion.
+- GET /api/encounters?page=0&favorites=false&likes=false renvoie 50 rencontres
+  maximum par page, par ordre décroissant. Les filtres vrais sont cumulatifs.
+- PATCH /api/encounters/{room} avec {"liked":true,"favorite":true} modifie les
+  seuls champs présents. Le favori et le like restent privés : l’autre membre
+  n’est pas prévenu d’un like non réciproque. Si les deux membres s’aiment après
+  une rencontre, c’est un match : amitié créée dans les deux sens, alerte MATCH
+  (resourceId = l’autre membre) et événement SSE match pour les deux. Ils peuvent
+  alors s’écrire et s’appeler. Chaque entrée contient room, peer, startedAt, direct,
+  liked, favorite et friend (vrai si l’amitié est réciproque), sans média.
+
+## Fiches des membres
+
+GET /api/members/{id} retourne id, username, age, gender, country, bio, photoUrl,
+friend et online. Jamais de nom réel, d’adresse, de téléphone ni de date de naissance.
+Visible uniquement par une personne en relation : partenaire de l’appel en cours,
+personne déjà rencontrée, ami, invitation envoyée ou reçue, conversation existante.
+Un blocage ou un signalement la masque dans les deux sens. Sinon 404.
+photoUrl n’est fourni qu’au partenaire actif et aux amis. online n’est fourni
+qu’aux amis, si le membre affiche sa présence, sinon null.
+GET /api/members?ids=1,2,3 (50 au maximum) renvoie les fiches visibles dans l’ordre
+demandé et omet les autres. À utiliser pour les listes d’amis, de conversations et
+de rencontres, qui ne renvoient que des identifiants.
+
+## Appel vidéo entre amis
+
+Les deux titulaires doivent être actifs, avoir confirmé leur adresse, avoir
+déclaré une date de naissance admissible et être amis. Les filtres de recherche
+aléatoire ne s’appliquent pas à une invitation nominative.
+
+1. POST /api/calls/{peer} renvoie id, caller, recipient et expiresAt. Une seule
+   invitation par membre pendant 45 s. Une occupation donne 409.
+2. Sur événement SSE call ou au retour de l’application, GET /api/calls
+   consulte la sonnerie. Un 404 signifie qu’elle n’est plus disponible.
+3. Le destinataire utilise POST /api/calls/{invitation}/accept. L’un ou
+   l’autre peut utiliser DELETE /api/calls/{invitation} pour refuser ou annuler.
+4. L’appelant consulte GET /api/calls/active, qui retourne 404 tant que la
+   salle n’existe pas. Après acceptation les deux clients ouvrent /ws/video et
+   envoient {"type":"ATTACH","room":"UUID"} avec la salle retournée. Attendre
+   MATCHED avant OFFER. Ne pas utiliser JOIN pour consulter l’état d’un appel.
+   La suite utilise SIGNAL, PING et LEAVE comme une rencontre aléatoire.
+5. Les invitations et les appels actifs sont locaux à l’instance. Les alertes
+   historiques ne prolongent pas la validité d’une sonnerie.
+
+## Rotation pendant une rencontre
+
+Avant expiresAt du JWT, envoyer sur la même connexion WSS
+{"type":"REFRESH","refreshToken":"SECRET_DE_CETTE_SESSION"}. Garder une seule
+rotation en cours. Remplacer atomiquement les deux secrets avec le champ tokens
+de REFRESHED. Conserver la salle, la socket et le PeerConnection. Ne jamais
+journaliser la trame ni la réponse. Le renouvellement HTTP en parallèle invalide
+la socket. Une session expirée ou révoquée impose une nouvelle connexion.
+
+## Photos, messages vocaux et cadeaux
+
+- PUT /api/photo remplace la photo personnelle via multipart, champ file.
+  GET /api/photo/{owner} renvoie le JPEG au titulaire, à ses amis et au partenaire
+  vidéo actif. DELETE /api/photo la supprime. Ne pas renseigner d’URL externe
+  dans le profil. Images JPEG ou PNG, 16 mégapixels maximum, chaque côté limité
+  à 8192 pixels. Réencodage JPEG sans métadonnées, côté long limité à 1600 pixels.
+- POST /api/messages/{peer}/media avec file et kind=PHOTO ou VOICE retourne
+  201 et un message dont body est le chemin GET /api/media/{id}. Lecture avec
+  JWT réservée aux deux participants. Limite de 6 Mio par fichier, 413 au-delà
+  et 415 si le contenu ne correspond pas. Vocal WAV PCM mono 16 bits little-endian,
+  8 à 48 kHz, en-tête standard de 44 octets, sans bloc supplémentaire, 60 s maximum.
+- GET /api/gifts fournit les prix et les liens GET /api/gifts/{id}.svg.
+  POST /api/messages/{peer}/gifts?gift=star exige Idempotency-Key UUID. Un
+  transfert et le message GIFT partagent la transaction. Réutiliser la clé
+  seulement pour la même opération. body désigne l’animation. Par défaut star
+  transfère 10 jetons et heart 25, réglables par MATCHO_GIFT_STAR et
+  MATCHO_GIFT_HEART. Aucun achat en argent réel. Utiliser un lecteur SVG
+  compatible SMIL ou une animation native équivalente dans le client.
+
+## Alertes internes et synchronisation sans Firebase
+
+GET /api/messages/events utilise le flux SSE du compte. Les événements message,
+friend, match, call et translation invitent le client à recharger la ressource concernée.
+À chaque ouverture ou reconnexion, charger GET /api/notifications. La réponse
+contient unread et items, 50 alertes récentes au plus. Utiliser ?before= avec le
+plus petit identifiant reçu pour remonter. PUT /api/notifications/read?through=123
+marque les alertes jusqu’à cette borne sans modifier la lecture des conversations.
+Le réglage notifications=false interrompt les nouvelles alertes. Aucun réveil
+du téléphone quand l’application est suspendue ou arrêtée.
+
+## Traduction locale facultative
+
+Désactivée par défaut. Sur le serveur Spring, vérifier que le processus qui
+écoute sur 127.0.0.1:5000 est bien LibreTranslate avec les modèles requis.
+Définir MATCHO_TRANSLATION_ENABLED=true uniquement après cette vérification.
+Le serveur interroge GET /languages sans texte avant la traduction. Il autorise
+uniquement POST http://127.0.0.1:5000/translate, sans proxy ni redirection.
+Aucun autre service de traduction ne prend le relais.
+
+Les deux participants doivent activer translation et choisir language avant
+l’envoi. Seuls les nouveaux messages privés TEXT sont éligibles. La requête
+contient le texte, source=auto, target et format=text sans identité. GET
+/api/messages/{peer} conserve body et ajoute translation et language pour le
+destinataire. Si le service local est indisponible, seul l’original reste lisible.
+Désactiver l’option empêche les nouveaux traitements sans effacer les anciens.
+
+## Persistance et déploiement
+
+Prévoir member_preferences, member_blocks, encounters, private_media et
+member_notices, ainsi que kind, gift_reference (unique), translated_body et
+target_language dans direct_messages. Vérifier les migrations et la taille
+maximale des paquets MySQL sur une copie de la base réelle. Les médias privés
+sont des BLOB en base. Les pièces jointes restent dans l’historique de leurs
+deux participants. Définir une politique de conservation avant mise en production.
+
+Le lien compte/profil est porté uniquement par profiles.user_id (unique). Sur une base
+créée avant ce changement, exécuter une fois db/2026-12-16-profile-owner.sql après
+sauvegarde : il supprime users.profile_id, dont la clé croisée bloquait la suppression
+des comptes. L’inscription crée déjà le profil, donc POST /api/profiles répond 409
+(utiliser PUT /api/profiles/{id}). Les statuts d’erreur 400, 404, 409, 429 et 503
+arrivent tels quels au client. Seul 401 impose un renouvellement du JWT.

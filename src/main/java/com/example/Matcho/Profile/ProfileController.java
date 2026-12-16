@@ -48,7 +48,9 @@ public class ProfileController {
         for (String value : new String[]{input.getPhoto(), input.getBio(), input.getLocation(),
                 input.getWebsite(), input.getSocialLinks()})
             if (value != null && value.length() > 255) throw new ResponseStatusException(BAD_REQUEST);
-        target.setPhoto(input.getPhoto());
+        // Les photos sont gérées exclusivement par le service de médias authentifié.
+        if (input.getPhoto()!=null && !java.util.Objects.equals(input.getPhoto(),target.getPhoto()))
+            throw new ResponseStatusException(BAD_REQUEST);
         target.setBio(input.getBio());
         target.setLocation(input.getLocation());
         target.setWebsite(input.getWebsite());

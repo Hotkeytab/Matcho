@@ -4,7 +4,6 @@ import com.example.Matcho.User.CurrentUser;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -22,15 +21,15 @@ public class MessageController {
     public record Text(String body) {}
 
     /** Événement interne émis dans la transaction d’envoi et traité uniquement après sa validation. */
-    record InboxChanged(long recipient) {}
+    public record InboxChanged(long recipient,long messageId) {}
     private final MessageRepository messages;
     private final CurrentUser users;
-    private final ApplicationEventPublisher events;
+    private final Outbox outbox;
 
-    MessageController(MessageRepository messages, CurrentUser users, ApplicationEventPublisher events) {
+    MessageController(MessageRepository messages, CurrentUser users, Outbox outbox) {
         this.messages = messages;
         this.users = users;
-        this.events = events;
+        this.outbox = outbox;
     }
 
     /**
@@ -56,10 +55,11 @@ public class MessageController {
      * @return messages antérieurs au curseur, les plus récents en premier
      */
     @GetMapping("/{peer}")
-    public List<DirectMessage> history(Principal principal, @PathVariable long peer,
+    public List<DirectMessage.View> history(Principal principal, @PathVariable long peer,
             @RequestParam(required = false) Long before) {
-        return messages.history(users.id(principal), peer, before == null ? Long.MAX_VALUE : before,
-                PageRequest.of(0, 50));
+        long me=users.id(principal);
+        return messages.history(me, peer, before == null ? Long.MAX_VALUE : before,
+                PageRequest.of(0, 50)).stream().map(m -> m.view(me)).toList();
     }
 
     /**
@@ -77,10 +77,7 @@ public class MessageController {
         long me = users.id(principal);
         if (me == peer || text.body() == null || text.body().isBlank() || text.body().length() > 2000)
             throw new ResponseStatusException(BAD_REQUEST);
-        if (messages.permitted(me, peer) == 0) throw new ResponseStatusException(FORBIDDEN);
-        var saved = messages.save(new DirectMessage(me, peer, text.body().strip()));
-        events.publishEvent(new InboxChanged(peer));
-        return saved;
+        return outbox.publish(me,peer,"TEXT",text.body().strip(),null);
     }
 
     /**

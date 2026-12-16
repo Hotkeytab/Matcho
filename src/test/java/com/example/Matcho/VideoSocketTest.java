@@ -30,13 +30,16 @@ class VideoSocketTest {
     @Autowired ObjectMapper mapper;
     @MockBean CustomUserDetailsService details;
     @MockBean CurrentUser users;
+    private final java.util.Map<String,String> refresh=new ConcurrentHashMap<>();
     private final HttpClient http = HttpClient.newHttpClient();
 
     /** Ouvre une session de test signée pour le principal simulé du client. */
     private String bearer(String name) {
         var user = User.withUsername(name).password("hash").roles("USER").build();
         when(details.loadUserByUsername(name)).thenReturn(user);
-        return "Bearer " + sessions.open(user, "test").jwt();
+        var pair=sessions.open(user,"test");
+        refresh.put(name,pair.refreshToken());
+        return "Bearer " + pair.jwt();
     }
 
     private class Client implements WebSocket.Listener, AutoCloseable {
@@ -99,6 +102,12 @@ class VideoSocketTest {
                 """.formatted(room);
             c.send(offer);
             c.expect("ERROR_409");
+            b.send(mapper.writeValueAsString(java.util.Map.of("type","REFRESH","refreshToken",refresh.get("11"))));
+            b.expect("ERROR_401");
+            b.send(mapper.writeValueAsString(java.util.Map.of("type","REFRESH","refreshToken",refresh.get("12"))));
+            var rotated=b.expect("REFRESHED").get("tokens");
+            assertNotEquals(refresh.get("12"),rotated.get("refreshToken").asText());
+            assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sessions.refresh(refresh.get("12")));
             b.send(offer);
             assertEquals("sdp", a.expect("SIGNAL").path("signal").path("data").asText());
             a.send("{\"type\":\"NEXT\",\"room\":\"" + room + "\"}");

@@ -18,13 +18,15 @@ import org.springframework.web.server.ResponseStatusException;
  * transporter le texte privé.
  */
 @RestController
-class InboxEvents {
+public class InboxEvents {
     private final Map<Long, Set<SseEmitter>> streams = new ConcurrentHashMap<>();
     private final CurrentUser users;
+    private final com.example.Matcho.social.PreferenceStore preferences;
     private final LiveConnections live;
     private final JwtUtil tokens;
 
-    InboxEvents(LiveConnections live, CurrentUser users, JwtUtil tokens) {
+    InboxEvents(LiveConnections live, CurrentUser users, JwtUtil tokens, com.example.Matcho.social.PreferenceStore preferences) {
+        this.preferences=preferences;
         this.users = users;
         this.live = live;
         this.tokens = tokens;
@@ -78,10 +80,51 @@ class InboxEvents {
      * @param event événement à traiter
      */
     @TransactionalEventListener
-    void notifyRecipient(MessageController.InboxChanged event) {
-        for (var stream : streams.getOrDefault(event.recipient(), Set.of())) {
+    public void notifyRecipient(MessageController.InboxChanged event) {
+        alert(event.recipient(),"message");
+    }
+
+    /**
+     * Invite l’application connectée à consulter la liste des appels sans communiquer d’identité.
+     *
+     * @param event événement de synchronisation
+     */
+    @org.springframework.context.event.EventListener
+    void incomingCall(com.example.Matcho.matching.CallController.Ring event) {
+        alert(event.recipient(),"call");
+    }
+
+    /**
+     * Avertit les appareils connectés une fois la demande d’amitié enregistrée.
+     *
+     * @param event événement de synchronisation
+     */
+    @TransactionalEventListener
+    void incomingFriend(com.example.Matcho.social.Contacts.Invitation event) {
+        alert(event.recipient(),"friend");
+    }
+
+    /**
+     * Signale un like réciproque après validation de la transaction.
+     *
+     * @param event événement de match
+     */
+    @TransactionalEventListener
+    void matched(com.example.Matcho.social.Contacts.Matched event) {
+        alert(event.recipient(),"match");
+    }
+
+    /**
+     * Avertit les flux actifs sans inclure le texte, les jetons ou le nom du contact.
+     *
+     * @param recipient identifiant du destinataire
+     * @param event événement de synchronisation
+     */
+    public void alert(long recipient,String event) {
+        if (!streams.containsKey(recipient) || !preferences.settings(recipient).notifications()) return;
+        for (var stream : streams.getOrDefault(recipient, Set.of())) {
             try {
-                stream.send(SseEmitter.event().name("message").data("refresh"));
+                stream.send(SseEmitter.event().name(event).data("refresh"));
             } catch (IOException | IllegalStateException ignored) {
                 // Le client recharge sa boîte à la reconnexion, même si cette notification est perdue.
             }

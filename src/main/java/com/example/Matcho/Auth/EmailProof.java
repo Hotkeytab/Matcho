@@ -22,7 +22,13 @@ import static org.springframework.http.HttpStatus.*;
  */
 @Service
 public class EmailProof {
-    enum Purpose { VERIFY, ADMIN }
+    enum Purpose { VERIFY, ADMIN, RESET }
+
+    boolean available() { return mail.getIfAvailable() != null && !sender.isBlank(); }
+
+    void invalidate(User user) {
+        pending.keySet().removeIf(k -> k.account() == user.getId());
+    }
     private record Key(long account, String address, Purpose purpose) {}
     private record Challenge(byte[] digest, Instant expiry) {}
     private final Map<Key, Challenge> pending = new ConcurrentHashMap<>();
@@ -61,7 +67,11 @@ public class EmailProof {
         var message = new SimpleMailMessage();
         message.setFrom(sender);
         message.setTo(user.getEmail());
-        message.setSubject(purpose == Purpose.ADMIN ? "Matcho — Connexion administrateur" : "Matcho — Confirmation");
+        message.setSubject(switch (purpose) {
+            case ADMIN -> "Matcho — Connexion administrateur";
+            case RESET -> "Matcho — Réinitialisation du mot de passe";
+            case VERIFY -> "Matcho — Confirmation";
+        });
         message.setText("Code personnel valable 10 minutes. Ne le partagez pas.\n" + code);
         try {
             transport.send(message);

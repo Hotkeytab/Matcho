@@ -6,14 +6,17 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
 
 /** Requêtes limitées aux conversations auxquelles participe le compte fourni par le serveur. */
-interface MessageRepository extends JpaRepository<DirectMessage, Long> {
+public interface MessageRepository extends JpaRepository<DirectMessage, Long> {
     /**
      * Résumé d’une paire avec l’identifiant du dernier message et le nombre de messages entrants non
      * lus.
      */
     interface Conversation {
+        /** @return identifiant de l’autre compte */
         long getPeer();
+        /** @return identifiant du message le plus récent */
         long getLastId();
+        /** @return nombre de messages entrants non lus */
         long getUnread();
     }
 
@@ -38,6 +41,11 @@ interface MessageRepository extends JpaRepository<DirectMessage, Long> {
     /**
      * Lit les deux sens de la conversation avant le curseur exclusif, des messages les plus récents aux
      * plus anciens.
+     * @param me identifiant du titulaire
+     * @param peer identifiant de l’autre compte
+     * @param before curseur exclusif
+     * @param page pagination demandée
+     * @return tranche de conversation privée
      */
     @Query("""
         select m from DirectMessage m where m.id < :before and
@@ -66,13 +74,40 @@ interface MessageRepository extends JpaRepository<DirectMessage, Long> {
     /**
      * Compte les contacts actifs réciproques entre les deux comptes en excluant les signalements dans
      * les deux sens.
+     * @param me identifiant du titulaire
+     * @param peer identifiant du destinataire
+     * @return nombre de relations mutuelles autorisées
      */
     @Query("""
         select count(u) from User u join u.friends f
         where u.id = :peer and f.id = :me and lower(u.status) = 'active'
         and u member of f.friends and not exists
+        (select b.pairKey from MemberBlock b where (b.ownerId = :me and b.targetId = :peer)
+        or (b.ownerId = :peer and b.targetId = :me))
+        and not exists
         (select i.id from Incident i where (i.reporter = :me and i.subject = :peer)
         or (i.reporter = :peer and i.subject = :me))
         """)
     long permitted(long me, long peer);
+
+    /**
+     * Recherche une remise de cadeau par clé idempotente.
+     *
+     * @param reference référence idempotente du cadeau
+     * @return message existant si la référence a déjà été utilisée
+     */
+    java.util.Optional<DirectMessage> findByGiftReference(String reference);
+
+    /**
+     * Écriture ciblée pour préserver une confirmation de lecture concurrente.
+     *
+     * @param id identifiant du message
+     * @param language code de la langue cible
+     * @param translated traduction du texte d’origine
+     * @return nombre de messages mis à jour
+     */
+    @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    @Modifying
+    @Query("update DirectMessage m set m.translatedBody=?3, m.targetLanguage=?2 where m.id=?1")
+    int translated(long id,String language,String translated);
 }

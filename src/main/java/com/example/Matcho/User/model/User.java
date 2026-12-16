@@ -93,9 +93,8 @@ public class User {
     @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"users", "privileges"})
     private Role role;
 
-    @OneToOne(cascade = CascadeType.ALL)
-    @JoinColumn(name = "profile_id", referencedColumnName = "id")
-    
+    /** Côté inverse : la clé étrangère est profiles.user_id, le profil suit la suppression du compte. */
+    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
     private Profile profile;
 

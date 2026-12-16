@@ -39,11 +39,11 @@ public class Profile {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
-    @ManyToOne
-    @JoinColumn(name = "user_id", nullable = false)
+    /** Seul côté propriétaire du lien : un profil unique par compte, porté par profiles.user_id. */
+    @OneToOne(optional = false)
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
     @JsonBackReference
-
-   private User user;
+    private User user;
 
     /** @return identifiant technique attribué lors de la persistance */
     public Long getId() {

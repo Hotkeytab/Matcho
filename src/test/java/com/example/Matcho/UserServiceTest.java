@@ -32,6 +32,9 @@ class UserServiceTest {
     @Mock
     private com.example.Matcho.Auth.Sessions sessions;
 
+    @Mock
+    private com.example.Matcho.social.Contacts contacts;
+
     @InjectMocks
     private UserService userService;
 
@@ -126,11 +129,11 @@ class UserServiceTest {
     @Test
     void testDeleteUser() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        doNothing().when(userRepository).deleteById(1L);
 
         userService.deleteUser(1L);
 
         verify(sessions).revokeAll(user.getUsername());
-        verify(userRepository, times(1)).deleteById(1L);
+        verify(contacts).forget(1L);
+        verify(userRepository, times(1)).delete(user);
     }
 }

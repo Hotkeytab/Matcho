@@ -27,7 +27,7 @@ public class VideoSocket extends TextWebSocketHandler {
      * Commande JSON du client. L’identité de l’émetteur provient uniquement du principal de la
      * connexion.
      */
-    record Command(String type, UUID room, MatchingService.Signal signal, String reason) {}
+    record Command(String type, UUID room, MatchingService.Signal signal, String reason, String refreshToken) {}
     private final MatchingService matches;
     private final CurrentUser users;
     private final LiveConnections live;
@@ -36,6 +36,11 @@ public class VideoSocket extends TextWebSocketHandler {
     private final Executor writers;
     private final Sessions sessions;
     private final RateLimits limits;
+    private final com.example.Matcho.social.Presence presence;
+    private final Members members;
+
+    /** MATCHED enrichi de la fiche publique du partenaire, pour l’afficher dès la connexion. */
+    record Matched(String type, UUID room, MatchingService.Match match, Members.Card peer) {}
 
     /**
      * Relie le moteur de rencontres aux transports privés et aux contrôles de session.
@@ -45,16 +50,20 @@ public class VideoSocket extends TextWebSocketHandler {
      * @param json convertisseur JSON des trames
      * @param sessions service de sessions révocables
      * @param limits quotas par compte et opération
+     * @param presence présence en ligne indépendante de la rencontre
      * @param tokens lecteur des jetons signés
      * @param writers pool des écritures réseau
      */
     public VideoSocket(MatchingService matches, LiveConnections live, CurrentUser users, ObjectMapper json,
-                       Sessions sessions, RateLimits limits, JwtUtil tokens, @org.springframework.beans.factory.annotation.Qualifier("videoWriters") Executor writers) {
+                       Sessions sessions, RateLimits limits, JwtUtil tokens, com.example.Matcho.social.Presence presence,
+                       Members members, @org.springframework.beans.factory.annotation.Qualifier("videoWriters") Executor writers) {
+        this.members = members;
         this.matches = matches;
         this.users = users;
         this.live = live;
         this.json = json;
         this.tokens = tokens;
+        this.presence = presence;
         this.sessions = sessions;
         this.limits = limits;
         this.writers = writers;
@@ -82,8 +91,43 @@ public class VideoSocket extends TextWebSocketHandler {
         socket.setTextMessageSizeLimit(65536);
         Client client = new Client(socket, id, expiry);
         socket.getAttributes().put("client", client);
+        bind(client,claims);
+    }
+
+    private record Renewed(String type, Sessions.Tokens tokens) {}
+
+    /** Seule la socket qui présente son propre secret est rattachée à la nouvelle génération. */
+    private void renew(Client client,String refresh) throws IOException {
+        var socket=client.socket;
+        var old=(io.jsonwebtoken.Claims)socket.getAttributes().get("claims");
+        if (refresh==null || !refresh.startsWith(old.get("sid",String.class)+".")) {
+            client.status("ERROR_401");
+            return;
+        }
+        live.remove(socket);
+        boolean attached=false;
+        try {
+            var pair=sessions.refresh(refresh);
+            var claims=tokens.claims(pair.jwt());
+            bind(client,claims);
+            sessions.validate(claims);
+            if (!socket.isOpen() || !client.queue.offer(new Renewed("REFRESHED",pair)) || !client.schedule()) return;
+            attached=true;
+        } finally {
+            if (!attached) {
+                live.remove(socket);
+                matches.disconnect(client.id,client);
+                socket.close(CloseStatus.POLICY_VIOLATION);
+            }
+        }
+    }
+
+    private void bind(Client client,io.jsonwebtoken.Claims claims) {
+        WebSocketSession socket = client.socket;
+        socket.getAttributes().put("claims",claims);
+        client.expiry=claims.getExpiration().getTime();
         live.add(socket, claims, () -> {
-            matches.disconnect(id, client);
+            matches.disconnect(client.id, client);
             try { socket.close(CloseStatus.POLICY_VIOLATION); } catch (IOException ignored) {}
         });
     }
@@ -114,6 +158,7 @@ public class VideoSocket extends TextWebSocketHandler {
             }
             String key = "user:" + socket.getPrincipal().getName();
             limits.check(FRAME, key);
+            presence.touch(client.id);
             Command cmd = json.readValue(message.getPayload(), Command.class);
             if (cmd == null || cmd.type() == null) throw new IllegalArgumentException();
             switch (cmd.type()) {
@@ -121,6 +166,15 @@ public class VideoSocket extends TextWebSocketHandler {
                 case "SIGNAL" -> limits.check(cmd.signal() != null && cmd.signal().kind() == MatchingService.Kind.TEXT
                         ? MESSAGE : SIGNAL, key);
                 case "REPORT" -> limits.check(REPORT, key);
+            }
+            if ("ATTACH".equals(cmd.type())) {
+                matches.attach(client.id,cmd.room(),client);
+                return;
+            }
+            if ("REFRESH".equals(cmd.type())) {
+                limits.check(REFRESH,key);
+                renew(client,cmd.refreshToken());
+                return;
             }
             if ("JOIN".equals(cmd.type())) {
                 matches.join(client.id, client);
@@ -156,16 +210,31 @@ public class VideoSocket extends TextWebSocketHandler {
     }
 
     /**
+     * Ajoute la fiche du partenaire à MATCHED, hors du verrou de rencontre. Une lecture impossible
+     * laisse peer à null : le client peut alors appeler GET /api/members/{peer}.
+     */
+    private Object enrich(Object event) {
+        if (!(event instanceof MatchingService.Event e) || !"MATCHED".equals(e.type()) || e.match() == null) return event;
+        Members.Card card;
+        try {
+            card = members.forMatch(e.match().peer());
+        } catch (RuntimeException unavailable) {
+            card = null;
+        }
+        return new Matched(e.type(), e.room(), e.match(), card);
+    }
+
+    /**
      * État local d’une connexion. L’expiration du JWT et le contrôle périodique de la session complètent
      * les notifications de révocation.
      */
     private final class Client implements MatchingService.Channel {
         private final WebSocketSession socket;
         private final long id;
-        private final long expiry;
+        private volatile long expiry;
         private long checkAt;
         private final AtomicBoolean writing = new AtomicBoolean();
-        private final BlockingQueue<MatchingService.Event> queue = new ArrayBlockingQueue<>(64);
+        private final BlockingQueue<Object> queue = new ArrayBlockingQueue<>(64);
 
         Client(WebSocketSession socket, long id, long expiry) {
             this.socket = socket;
@@ -217,13 +286,13 @@ public class VideoSocket extends TextWebSocketHandler {
          */
         private void drain() {
             try {
-                MatchingService.Event next;
+                Object next;
                 while (socket.isOpen() && (next = queue.poll()) != null) {
                     if (expiry <= System.currentTimeMillis()) {
                         socket.close(CloseStatus.POLICY_VIOLATION);
                         break;
                     }
-                    socket.sendMessage(new TextMessage(json.writeValueAsString(next)));
+                    socket.sendMessage(new TextMessage(json.writeValueAsString(enrich(next))));
                 }
             } catch (IOException | RuntimeException e) {
                 matches.disconnect(id, this);

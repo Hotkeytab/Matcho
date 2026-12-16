@@ -8,7 +8,14 @@ import static org.mockito.Mockito.*;
 /** Vérifie l’appariement, les départs et la confidentialité des salles sans démarrer le serveur HTTP. */
 class MatchingServiceTest {
     private final Incidents incidents = mock(Incidents.class);
-    private final MatchingService service = new MatchingService(incidents, 60);
+    private final MatchDirectory directory = mock(MatchDirectory.class);
+    private final MatchingService service = new MatchingService(incidents, 60, directory);
+
+    @org.junit.jupiter.api.BeforeEach
+    void defaults() {
+        when(directory.lookup(anyLong(), anySet())).thenReturn(new SearchProfile(null, null, null,
+                com.example.Matcho.social.Preferences.defaults(), java.util.Set.of()));
+    }
 
     @Test
     void thirdUserWaitsUntilAnotherArrives() {
@@ -66,7 +73,7 @@ class MatchingServiceTest {
         var clock = mock(java.time.Clock.class);
         var now = java.time.Instant.EPOCH;
         when(clock.instant()).thenReturn(now);
-        var calls = new MatchingService(incidents, 60, clock);
+        var calls = new MatchingService(incidents, 60, clock, directory);
         calls.join(1);
         var room = calls.join(2).orElseThrow().room();
         when(clock.instant()).thenReturn(now.plusSeconds(40));
@@ -87,5 +94,37 @@ class MatchingServiceTest {
         var next = service.join(3).orElseThrow();
         assertThrows(ResponseStatusException.class, () -> service.next(next.peer(), room));
         assertTrue(service.receive(next.peer(), next.room()).isEmpty());
+    }
+
+    @Test void directCallKeepsSignalsUntilTheInviteeAttaches() {
+        var call = service.direct(101,102);
+        var offer = new MatchingService.Signal(MatchingService.Kind.OFFER, "first");
+        service.send(101,call.room(),offer);
+        var received = new java.util.ArrayList<MatchingService.Event>();
+        MatchingService.Channel channel = received::add;
+        assertThrows(ResponseStatusException.class, () -> service.attach(103,call.room(),channel));
+        service.attach(102,call.room(),channel);
+        assertEquals("MATCHED",received.get(0).type());
+        assertEquals(offer,received.get(1).signal());
+        assertTrue(service.receive(102,call.room()).isEmpty());
+        service.exclude(101,102);
+        assertEquals("ENDED",received.get(2).type());
+        assertFalse(service.paired(101,102));
+        assertThrows(ResponseStatusException.class, () -> service.send(101,call.room(),offer));
+    }
+
+    @Test void bothFiltersMustAcceptTheOtherMember() {
+        var any = com.example.Matcho.social.Preferences.defaults();
+        var french = new com.example.Matcho.social.Preferences.Settings("FR",null,21,30,null,false,true,true);
+        var first = new SearchProfile("CA","female",25,any,java.util.Set.of());
+        var second = new SearchProfile("DE","male",22,french,java.util.Set.of());
+        when(directory.lookup(eq(1L),anySet())).thenReturn(first);
+        when(directory.lookup(eq(2L),anySet())).thenReturn(second);
+        service.join(1);
+        assertTrue(service.join(2).isEmpty());
+        assertTrue(second.accepts(3,new SearchProfile("FR","male",21,any,java.util.Set.of())));
+        assertTrue(second.accepts(3,new SearchProfile("FR","male",30,any,java.util.Set.of())));
+        assertFalse(second.accepts(3,new SearchProfile("FR","male",31,any,java.util.Set.of())));
+        assertFalse(second.accepts(3,new SearchProfile("FR","male",null,any,java.util.Set.of())));
     }
 }

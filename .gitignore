@@ -39,3 +39,6 @@ out/
 
 ### Android Studio ###
 /local.properties
+
+# Instance MySQL locale et secrets de développement Matcho
+/.matcho-local/

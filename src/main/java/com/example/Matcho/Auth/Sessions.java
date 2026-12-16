@@ -26,7 +26,7 @@ public class Sessions {
      * renouvellement reste confidentiel.
      */
     public record Tokens(String jwt, String refreshToken, String sessionId, Instant expiresAt,
-                         String userName, String rolename) {}
+                         String userName, String rolename, long userId) {}
 
     /** Vue sans secrets d’une session. Le nom de l’appareil provient du User-Agent déclaré par le client. */
     public record Device(String id, String device, Instant createdAt, Instant expiresAt) {}
@@ -37,9 +37,13 @@ public class Sessions {
     private final SecureRandom random = new SecureRandom();
     private final long days;
 
+    private final com.example.Matcho.User.CurrentUser users;
+
     Sessions(SessionRepository store, JwtUtil jwt, UserDetailsService accounts,
              org.springframework.context.ApplicationEventPublisher events,
+             com.example.Matcho.User.CurrentUser users,
              @Value("${matcho.refresh-days:30}") long days) {
+        this.users = users;
         this.store = store;
         this.events = events;
         this.jwt = jwt;
@@ -91,7 +95,8 @@ public class Sessions {
         String access = jwt.issue(session.username, session.id, session.generation);
         String role = account.getAuthorities().stream().map(a -> a.getAuthority().replaceFirst("^ROLE_", ""))
                 .findFirst().orElse("USER");
-        return new Tokens(access, refresh, session.id, jwt.extractExpiration(access).toInstant(), session.username, role);
+        long id = users.id(() -> session.username);
+        return new Tokens(access, refresh, session.id, jwt.extractExpiration(access).toInstant(), session.username, role, id);
     }
 
     /**

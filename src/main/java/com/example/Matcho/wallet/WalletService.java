@@ -13,8 +13,10 @@ import java.util.*;
 public class WalletService {
     private final EntityManager db;
     private final Movements entries;
+    private final com.example.Matcho.social.Blocks blocks;
 
-    WalletService(EntityManager db, Movements entries) {
+    WalletService(EntityManager db, Movements entries, com.example.Matcho.social.Blocks blocks) {
+        this.blocks = blocks;
         this.db = db;
         this.entries = entries;
     }
@@ -61,11 +63,29 @@ public class WalletService {
      */
     @Transactional
     public void gift(long sender, long recipient, UUID request, int amount) {
+        transfer(sender, recipient, amount, "gift:" + sender + ":" + request);
+    }
+
+    /**
+     * Utilise une référence distincte pour éviter une collision avec les transferts libres.
+     *
+     * @param sender identifiant du compte débité
+     * @param recipient identifiant du destinataire
+     * @param amount montant en jetons
+     * @param request clé de requête de l’expéditeur
+     * @param animation identifiant du cadeau du catalogue
+     */
+    @Transactional
+    public void animated(long sender, long recipient, int amount, UUID request, String animation) {
+        transfer(sender, recipient, amount, "animation:" + sender + ":" + request + ":" + animation);
+    }
+
+    private void transfer(long sender, long recipient, int amount, String key) {
         if (sender == recipient || amount <= 0) throw new ResponseStatusException(BAD_REQUEST);
-        // Un ordre de verrouillage commun évite que deux cadeaux réciproques attendent chacun le verrou de l’autre.
+        // Ordre stable même pour deux transferts simultanés de sens opposés.
         User first = lock(Math.min(sender, recipient));
         User second = lock(Math.max(sender, recipient));
-        String key = "gift:" + sender + ":" + request;
+        if (blocks.excluded(sender).contains(recipient)) throw new ResponseStatusException(FORBIDDEN);
         String product = "gift:" + recipient + ":" + amount;
         apply(sender < recipient ? first : second, key, product, -amount);
         apply(sender < recipient ? second : first, key + ":received", product, amount);

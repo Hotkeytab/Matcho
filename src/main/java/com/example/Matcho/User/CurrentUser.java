@@ -29,8 +29,16 @@ public class CurrentUser {
      * @param principal identité authentifiée par Spring Security
      */
     public void requireVideoAccess(Principal principal) {
-        var user = users.findByUsername(principal.getName());
-        if (user == null || !user.isEmailVerified() || user.getDateOfBirth() == null ||
+        requireEligible(users.findByUsername(principal.getName()));
+    }
+
+    /**
+     * Vérifie les mêmes conditions pour chaque participant à un appel direct ou aléatoire.
+     *
+     * @param user compte dont les droits vidéo sont vérifiés
+     */
+    public static void requireEligible(com.example.Matcho.User.model.User user) {
+        if (user == null || !"active".equalsIgnoreCase(user.getStatus()) || !user.isEmailVerified() || user.getDateOfBirth() == null ||
                 user.getDateOfBirth().plusYears(18).isAfter(java.time.LocalDate.now(java.time.ZoneOffset.UTC)))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
     }

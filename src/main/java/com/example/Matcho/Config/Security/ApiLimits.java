@@ -46,7 +46,7 @@ public class ApiLimits implements WebMvcConfigurer {
                         case "/api/users/register" -> limits.check(REGISTER, ip);
                         case "/api/auth/refresh" -> limits.check(REFRESH, ip);
                         case "/api/matches", "/api/matches/{room}/next" -> limits.check(SEARCH, key);
-                        case "/api/messages/{peer}" -> limits.check(MESSAGE, key);
+                        case "/api/messages/{peer}", "/api/messages/{peer}/media", "/api/messages/{peer}/gifts" -> limits.check(MESSAGE, key);
                         case "/api/matches/{room}/reports", "/api/moderation/{peer}/reports" -> limits.check(REPORT, key);
                         case "/api/matches/{room}/signals" -> limits.check(SIGNAL, key);
                     }

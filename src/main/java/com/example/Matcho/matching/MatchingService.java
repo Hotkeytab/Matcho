@@ -56,22 +56,101 @@ public class MatchingService {
     private final Map<Long, Match> calls = new HashMap<>();
     private final Map<Long, List<Signal>> inbox = new HashMap<>();
     private final Map<Long, Channel> channels = new HashMap<>();
-    private final Map<Long, Set<Long>> waiting = new HashMap<>();
+    private final Map<Long, SearchProfile> waiting = new HashMap<>();
     private final Map<Long, Long> previous = new HashMap<>();
     private final Set<Long> reporting = new HashSet<>();
     private final Incidents incidents;
+    private final MatchDirectory directory;
     private final Duration timeout;
     private final Clock clock;
 
     @Autowired
-    MatchingService(Incidents incidents, @Value("${matcho.timeout-seconds:60}") int timeout) {
-        this(incidents, timeout, Clock.systemUTC());
+    MatchingService(Incidents incidents, @Value("${matcho.timeout-seconds:60}") int timeout, MatchDirectory directory) {
+        this(incidents, timeout, Clock.systemUTC(), directory);
     }
 
-    MatchingService(Incidents incidents, int timeout, Clock clock) {
+    MatchingService(Incidents incidents, int timeout, Clock clock, MatchDirectory directory) {
+        this.directory = directory;
         this.incidents = incidents;
         this.timeout = Duration.ofSeconds(timeout);
         this.clock = clock;
+    }
+
+    /**
+     * Autorise la consultation de la photo pendant la rencontre active uniquement.
+     *
+     * @param id identifiant du compte
+     * @param peer identifiant de l’autre membre
+     * @return vrai pour les deux membres de la rencontre en cours
+     */
+    public synchronized boolean paired(long id,long peer) {
+        expire();
+        return calls.containsKey(id) && calls.get(id).peer()==peer;
+    }
+
+    synchronized boolean busy(long id) {
+        expire();
+        return presence.containsKey(id) || reporting.contains(id);
+    }
+
+    synchronized Match active(long id) {
+        expire();
+        var match=calls.get(id);
+        if (match==null) throw new ResponseStatusException(NOT_FOUND);
+        touch(id);
+        return match;
+    }
+
+    /**
+     * Crée les deux vues de la même salle sans passer par le tirage aléatoire.
+     *
+     * @param caller identifiant de l’appelant
+     * @param recipient identifiant du destinataire
+     * @return vue de la salle pour le destinataire
+     */
+    Match direct(long caller,long recipient) {
+        Match result;
+        synchronized (this) {
+            if (caller==recipient || busy(caller) || busy(recipient)) throw new ResponseStatusException(CONFLICT);
+            UUID room=UUID.randomUUID();
+            touch(caller);
+            touch(recipient);
+            start(caller,new Match(room,recipient,true));
+            result=new Match(room,caller,false);
+            start(recipient,result);
+        }
+        remember(recipient,result,true);
+        return result;
+    }
+
+    /**
+     * Rattache une salle existante au canal privé, puis livre les signaux HTTP déjà reçus.
+     *
+     * @param id identifiant du compte
+     * @param room UUID de la salle
+     * @param channel canal WebSocket de ce participant
+     */
+    synchronized void attach(long id,UUID room,Channel channel) {
+        var match=current(id,room);
+        if (channels.containsKey(id) && channels.get(id)!=channel) throw new ResponseStatusException(CONFLICT);
+        channels.put(id,channel);
+        notify(id,new Event("MATCHED",room,match,null));
+        var pending=inbox.get(id);
+        if (pending!=null) {
+            while (!pending.isEmpty() && channel.offer(new Event("SIGNAL",room,null,pending.get(0))))
+                pending.remove(0);
+            if (pending.isEmpty()) inbox.remove(id);
+            else throw new ResponseStatusException(TOO_MANY_REQUESTS);
+        }
+    }
+
+    /**
+     * Annule uniquement une recherche en attente lorsque les préférences changent.
+     *
+     * @param id identifiant du compte
+     */
+    public synchronized void stopWaiting(long id) {
+        if (waiting.containsKey(id)) leave(id);
     }
 
     /**
@@ -121,14 +200,17 @@ public class MatchingService {
             if (reporting.contains(id)) throw new ResponseStatusException(CONFLICT);
             if (presence.containsKey(id)) return resume(id, channel);
         }
-        Set<Long> excluded = incidents.excluded(id);
+        SearchProfile profile = directory.lookup(id, incidents.excluded(id));
+        Optional<Match> result;
         synchronized (this) {
             expire();
             if (reporting.contains(id)) throw new ResponseStatusException(CONFLICT);
             if (presence.containsKey(id)) return resume(id, channel);
             if (channel != null) channels.put(id, channel);
-            return pair(id, excluded);
+            result = pair(id, profile);
         }
+        result.ifPresent(match -> remember(id, match, false));
+        return result;
     }
 
     /**
@@ -146,18 +228,18 @@ public class MatchingService {
      * Exclut les signalements et le dernier partenaire mémorisé. Sans candidat, inscrit le demandeur en
      * attente.
      */
-    private Optional<Match> pair(long id, Set<Long> excluded) {
+    private Optional<Match> pair(long id, SearchProfile profile) {
         touch(id);
         Long peer = null;
         int eligible = 0;
         for (var candidate : waiting.entrySet()) {
             long other = candidate.getKey();
-            if (excluded.contains(other) || candidate.getValue().contains(id)
+            if (!profile.accepts(other, candidate.getValue()) || !candidate.getValue().accepts(id, profile)
                     || Objects.equals(previous.get(id), other) || Objects.equals(previous.get(other), id)) continue;
             if (java.util.concurrent.ThreadLocalRandom.current().nextInt(++eligible) == 0) peer = other;
         }
         if (peer == null) {
-            waiting.put(id, excluded);
+            waiting.put(id, profile);
             notify(id, new Event("WAITING", null, null, null));
         } else {
             waiting.remove(peer);
@@ -166,6 +248,18 @@ public class MatchingService {
             start(peer, new Match(room, id, false));
         }
         return Optional.ofNullable(calls.get(id));
+    }
+
+    /** Enregistre la paire hors verrou afin de ne pas bloquer les autres signaux sur une écriture SQL. */
+    private void remember(long id, Match match, boolean direct) {
+        try {
+            directory.record(id, match.peer(), match.room(), clock.instant(), direct);
+        } catch (RuntimeException failure) {
+            synchronized (this) {
+                if (match.equals(calls.get(id))) leave(id);
+            }
+            throw failure;
+        }
     }
 
     /** Enregistre la vue de la rencontre pour un participant et lui adresse l’événement MATCHED. */
@@ -267,7 +361,8 @@ public class MatchingService {
         synchronized (this) {
             current(id, room);
         }
-        Set<Long> excluded = incidents.excluded(id);
+        SearchProfile profile = directory.lookup(id, incidents.excluded(id));
+        Optional<Match> result;
         synchronized (this) {
             Match old = current(id, room);
             clear(old.peer(), old);
@@ -275,8 +370,10 @@ public class MatchingService {
             inbox.remove(id);
             previous.put(id, old.peer());
             notify(id, new Event("ENDED", room, null, null));
-            return pair(id, excluded);
+            result = pair(id, profile);
         }
+        result.ifPresent(match -> remember(id, match, false));
+        return result;
     }
 
     /**

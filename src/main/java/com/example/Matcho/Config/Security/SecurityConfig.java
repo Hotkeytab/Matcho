@@ -64,8 +64,12 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, error) -> response.sendError(401)))
             .authorizeHttpRequests(authz -> authz
+                // Le renvoi interne vers /error doit conserver le statut d’origine (400, 404, 409…)
+                // au lieu d’être refusé et transformé en 401. Aucun détail n’est exposé (include-message=never).
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/users/register").permitAll()
-                .requestMatchers("/api/authenticate", "/api/auth/refresh").permitAll()
+                .requestMatchers("/api/authenticate", "/api/auth/refresh",
+                        "/api/auth/password/forgot", "/api/auth/password/reset").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/profiles").authenticated()
                 .requestMatchers("/api/profiles", "/api/profiles/location/**", "/api/profiles/createdAfter/**").hasRole("ADMIN")
                 .requestMatchers("/api/video-chat/**", "/api/admin/**").hasRole("ADMIN")
