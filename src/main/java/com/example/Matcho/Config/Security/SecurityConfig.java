@@ -26,41 +26,73 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+/** Définit les accès HTTP par ordre de priorité et les composants d’authentification de l’application. */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
-	
     private static final Logger logger = LoggerFactory.getLogger(SecurityConfig.class);
 
     private final CustomUserDetailsService userDetailsService;
     private final JwtRequestFilter jwtRequestFilter;
 
+    /**
+     * Réunit les composants d’authentification de la chaîne HTTP.
+     * @param userDetailsService source des identités et des rôles
+     * @param jwtRequestFilter filtre Bearer de la chaîne HTTP
+     */
     public SecurityConfig(CustomUserDetailsService userDetailsService, JwtRequestFilter jwtRequestFilter) {
         this.userDetailsService = userDetailsService;
         this.jwtRequestFilter = jwtRequestFilter;
     }
 
+    /**
+     * Les règles spécifiques précèdent les règles générales. Les routes sans correspondance sont
+     * refusées. L’identité est rétablie à chaque requête sans session HTTP.
+     *
+     * @param http configuration HTTP fournie par Spring Security
+     * @param users service de résolution du titulaire actif
+     * @return chaîne de sécurité pour les requêtes HTTP
+     * @throws Exception si la configuration de sécurité échoue
+     */
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, com.example.Matcho.User.CurrentUser users) throws Exception {
     	
         logger.info("Configuring security chain");
 
         http
             .csrf(csrf -> csrf.disable())
+            .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, error) -> response.sendError(401)))
             .authorizeHttpRequests(authz -> authz
                 .requestMatchers("/api/users/register").permitAll()
-                .requestMatchers("/api/authenticate").permitAll()// Allow public access to registration
-                .requestMatchers("/api/public/**").permitAll() // Allow public access to these endpoints
-                .anyRequest().authenticated()) // Require authentication for all other requests
-            .httpBasic(basic -> basic.disable()) // Disable basic authentication
-            .sessionManagement(management -> management.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // Use stateless session; no session will be created or used by Spring Security
-            .addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class); // Add custom JWT filter only once
+                .requestMatchers("/api/authenticate", "/api/auth/refresh").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/profiles").authenticated()
+                .requestMatchers("/api/profiles", "/api/profiles/location/**", "/api/profiles/createdAfter/**").hasRole("ADMIN")
+                .requestMatchers("/api/video-chat/**", "/api/admin/**").hasRole("ADMIN")
+                .requestMatchers("/api/users/{id}", "/api/users/{id}/addFriend/*", "/api/users/{id}/removeFriend/*")
+                .access((authentication, context) -> new org.springframework.security.authorization.AuthorizationDecision(
+                    authentication.get().isAuthenticated() && !(authentication.get() instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)
+                    && String.valueOf(users.id(authentication.get())).equals(context.getVariables().get("id"))))
+                .requestMatchers("/api/users/**").hasRole("ADMIN")
+                .requestMatchers("/api/**", "/ws/video").authenticated()
+                .anyRequest().denyAll())
+            .httpBasic(basic -> basic.disable())
+            .sessionManagement(management -> management.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class);
         
         logger.info("Security chain configured successfully");
 
         return http.build();
     }
+
+    /**
+     * Construit le gestionnaire qui vérifie les identifiants avec le service de comptes et le même
+     * encodeur BCrypt.
+     *
+     * @param http configuration HTTP fournie par Spring Security
+     * @return gestionnaire des authentifications par mot de passe
+     * @throws Exception si la configuration de sécurité échoue
+     */
     @Bean
     public AuthenticationManager authenticationManager(HttpSecurity http) throws Exception {
         AuthenticationManagerBuilder authenticationManagerBuilder = http.getSharedObject(AuthenticationManagerBuilder.class);
@@ -68,8 +100,13 @@ public class SecurityConfig {
         return authenticationManagerBuilder.build();
     }
 
+    /**
+     * Fournit l’encodeur BCrypt utilisé par Spring Security et le changement de mot de passe.
+     *
+     * @return encodeur BCrypt partagé
+     */
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(); // Password encoder bean to be used elsewhere in the application
+        return new BCryptPasswordEncoder();
     }
 }

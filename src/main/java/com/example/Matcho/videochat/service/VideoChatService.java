@@ -11,35 +11,62 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+/** Gère les salons nommés persistants, indépendamment des paires temporaires de MatchingService. */
 @Service
 public class VideoChatService {
 
     private final VideoRoomRepository videoRoomRepository;
     private final UserRepository userRepository;
 
+    /**
+     * Relie les salons persistants aux comptes des participants.
+     * @param videoRoomRepository dépôt des salons
+     * @param userRepository dépôt des comptes
+     */
     public VideoChatService(VideoRoomRepository videoRoomRepository, UserRepository userRepository) {
         this.videoRoomRepository = videoRoomRepository;
         this.userRepository = userRepository;
     }
 
-    // Create a new video chat room
+    /**
+     * Horodate le salon et retourne l’entité enregistrée avec son identifiant.
+     *
+     * @param videoRoom salon à enregistrer
+     * @return salon créé
+     */
     public VideoRoom createRoom(VideoRoom videoRoom) {
         videoRoom.setCreatedAt(LocalDateTime.now());
         return videoRoomRepository.save(videoRoom);
     }
 
-    // Get a video chat room by its name
+    /**
+     * Retourne le salon correspondant au nom unique ou lève une exception si le salon est absent.
+     *
+     * @param roomName nom unique du salon
+     * @return salon associé à ce nom
+     */
     public VideoRoom getRoomByName(String roomName) {
         return videoRoomRepository.findByRoomName(roomName)
                 .orElseThrow(() -> new RuntimeException("Room not found"));
     }
 
-    // Get all video chat rooms
+    /**
+     * Retourne la liste complète des salons persistés.
+     *
+     * @return liste des salons persistés
+     */
     public List<VideoRoom> getAllRooms() {
         return videoRoomRepository.findAll();
     }
 
-    // Add a user to the video chat room by room name
+    /**
+     * Recherche le salon et le compte, ajoute le participant à l’ensemble et retourne le salon
+     * sauvegardé.
+     *
+     * @param roomName nom unique du salon
+     * @param userId identifiant du compte
+     * @return salon après ajout
+     */
     public VideoRoom addUserToRoom(String roomName, Long userId) {
         VideoRoom videoRoom = getRoomByName(roomName);
         User user = userRepository.findById(userId)
@@ -48,7 +75,13 @@ public class VideoChatService {
         return videoRoomRepository.save(videoRoom);
     }
 
-    // Remove a user from the video chat room by room name
+    /**
+     * Retire le compte de l’ensemble des participants puis retourne le salon sauvegardé.
+     *
+     * @param roomName nom unique du salon
+     * @param userId identifiant du compte
+     * @return salon après retrait
+     */
     public VideoRoom removeUserFromRoom(String roomName, Long userId) {
         VideoRoom videoRoom = getRoomByName(roomName);
         User user = userRepository.findById(userId)
@@ -57,13 +90,22 @@ public class VideoChatService {
         return videoRoomRepository.save(videoRoom);
     }
 
-    // Delete a video chat room by room name
+    /**
+     * Résout le nom avant suppression. Un salon inconnu provoque une exception.
+     *
+     * @param roomName nom unique du salon
+     */
     public void deleteRoom(String roomName) {
         VideoRoom videoRoom = getRoomByName(roomName);
         videoRoomRepository.delete(videoRoom);
     }
 
-    // Get all participants in a room by room name
+    /**
+     * Retourne l’ensemble des comptes associés au salon nommé.
+     *
+     * @param roomName nom unique du salon
+     * @return participants rattachés au salon
+     */
     public Set<User> getParticipantsInRoom(String roomName) {
         VideoRoom videoRoom = getRoomByName(roomName);
         return videoRoom.getParticipants();

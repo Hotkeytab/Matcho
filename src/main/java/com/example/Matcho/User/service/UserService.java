@@ -1,7 +1,5 @@
 package com.example.Matcho.User.service;
 
-
-
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -10,64 +8,75 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.example.Matcho.Profile.model.Profile;
-import com.example.Matcho.Profile.repository.ProfileRepository;
 import com.example.Matcho.User.model.Role;
 import com.example.Matcho.User.model.User;
 import com.example.Matcho.User.repository.RoleRepository;
 import com.example.Matcho.User.repository.UserRepository;
+
+/** Gère le cycle de vie des comptes et des contacts. Les appelants vérifient les droits du demandeur. */
 @Service
 public class UserService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
-    private final ProfileRepository profileRepository;
+    private final com.example.Matcho.Auth.Sessions sessions;
 
+    /**
+     * Rassemble la gestion des comptes, des rôles et de la révocation.
+     * @param userRepository dépôt des comptes
+     * @param roleRepository dépôt des rôles
+     * @param sessions service de sessions révocables
+     */
     @Autowired
-    public UserService(UserRepository userRepository, RoleRepository roleRepository, ProfileRepository profileRepository) {
+    public UserService(UserRepository userRepository, RoleRepository roleRepository, com.example.Matcho.Auth.Sessions sessions) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
-        this.profileRepository = profileRepository;
+        this.sessions = sessions;
     }
 
+    /**
+     * Complète au besoin le rôle USER et relie le profil au compte dans les deux sens avant la
+     * sauvegarde en cascade.
+     *
+     * @param user compte concerné
+     * @return compte enregistré avec son profil
+     */
     public User saveUser(User user) {
-        // Ensure role is set (if not already)
         if (user.getRole() == null) {
             Role defaultRole = roleRepository.findByName("USER");
             user.setRole(defaultRole);
         }
 
-        // Create and assign a new profile if not already set
-        
-        
         if (user.getProfile() == null ) {
             Profile profile = new Profile();
             profile.setBio("New user profile");
             profile.setCreatedAt(LocalDateTime.now());
             profile.setUpdatedAt(LocalDateTime.now());
-            profile.setUser(user); // Set the user reference in the profile
-            user.setProfile(profile); // Set the profile reference in the user
+            profile.setUser(user);
+            user.setProfile(profile);
         }
 
-        // Save the user (this will also save the profile because of CascadeType.ALL)
         return userRepository.save(user);
     }
+
+    /**
+     * Applique les champs personnels fournis. Le pseudonyme, le mot de passe et l’adresse sont refusés
+     * ici. La date de naissance ne peut être renseignée qu’une fois.
+     *
+     * @param id identifiant du compte concerné
+     * @param userUpdates champs personnels à modifier
+     * @return compte mis à jour
+     */
     public User updateUser(Long id, User userUpdates) {
-        // Fetch the existing user from the database
         User existingUser = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found with id " + id));
 
-        // Update only the fields that are provided
-        if (userUpdates.getUsername() != null && !userUpdates.getUsername().isEmpty()) {
-            existingUser.setUsername(userUpdates.getUsername());
+        if (userUpdates.getPassword() != null || userUpdates.getEmail() != null || userUpdates.getUsername() != null)
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST);
+        for (String value : new String[]{userUpdates.getGender(), userUpdates.getFirstName(), userUpdates.getLastName(),
+                userUpdates.getPhoneNumber(), userUpdates.getProfile() == null ? null : userUpdates.getProfile().getLocation()}) {
+            if (value != null && (value.isBlank() || value.length() > 255))
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST);
         }
-
-        if (userUpdates.getPassword() != null && !userUpdates.getPassword().isEmpty()) {
-            existingUser.setPassword(new BCryptPasswordEncoder().encode(userUpdates.getPassword()));
-        }
-
-        if (userUpdates.getEmail() != null && !userUpdates.getEmail().isEmpty()) {
-            existingUser.setEmail(userUpdates.getEmail());
-        }
-
         if (userUpdates.getGender() != null && !userUpdates.getGender().isEmpty()) {
             existingUser.setGender(userUpdates.getGender());
         }
@@ -84,18 +93,8 @@ public class UserService {
             existingUser.setPhoneNumber(userUpdates.getPhoneNumber());
         }
 
-        if (userUpdates.getDateOfBirth() != null) {
+        if (existingUser.getDateOfBirth() == null && userUpdates.getDateOfBirth() != null) {
             existingUser.setDateOfBirth(userUpdates.getDateOfBirth());
-        }
-
-        if (userUpdates.getStatus() != null && !userUpdates.getStatus().isEmpty()) {
-            existingUser.setStatus(userUpdates.getStatus());
-        }
-
-        if (userUpdates.getRole() != null && userUpdates.getRole().getId() != null) {
-            Role role = roleRepository.findById(userUpdates.getRole().getId())
-                    .orElseThrow(() -> new RuntimeException("Role not found"));
-            existingUser.setRole(role);
         }
 
         if (userUpdates.getProfile() != null && userUpdates.getProfile().getLocation() != null
@@ -106,63 +105,104 @@ public class UserService {
             existingUser.getProfile().setLocation(userUpdates.getProfile().getLocation());
         }
 
-        // Set the updated timestamp
         existingUser.setUpdatedAt(LocalDateTime.now());
 
-        // Save the updated user to the database
         return userRepository.save(existingUser);
     }
 
-
+    /**
+     * Retourne le compte correspondant à l’identifiant ou null si le compte est absent.
+     *
+     * @param id identifiant du compte concerné
+     * @return compte trouvé ou valeur absente si aucun compte ne correspond
+     */
     public User getUserById(Long id) {
         return userRepository.findById(id).orElse(null);
     }
 
+    /**
+     * Retourne tous les comptes sans pagination pour l’annuaire administratif.
+     *
+     * @return ensemble des comptes enregistrés
+     */
     public List<User> getAllUsers() {
         return userRepository.findAll();
     }
 
+    /**
+     * Retourne le compte du pseudonyme fourni ou null si aucun compte ne correspond.
+     *
+     * @param username pseudonyme du compte
+     * @return compte trouvé ou valeur absente si aucun compte ne correspond
+     */
     public User getUserByUsername(String username) {
         return userRepository.findByUsername(username);
     }
 
+    /**
+     * Retourne le compte associé à l’adresse ou null si elle est inconnue.
+     *
+     * @param email adresse électronique recherchée
+     * @return compte trouvé ou valeur absente si aucun compte ne correspond
+     */
     public User getUserByEmail(String email) {
         return userRepository.findByEmail(email);
     }
 
+    /**
+     * Retourne le compte associé au numéro ou null si aucun compte ne correspond.
+     *
+     * @param phoneNumber numéro de téléphone recherché
+     * @return compte trouvé ou valeur absente si aucun compte ne correspond
+     */
     public User getUserByPhoneNumber(String phoneNumber) {
         return userRepository.findByPhoneNumber(phoneNumber);
     }
 
+    /**
+     * Révoque les sessions du compte et demande sa suppression dans la même transaction.
+     *
+     * @param id identifiant du compte concerné
+     */
+    @org.springframework.transaction.annotation.Transactional
     public void deleteUser(Long id) {
+        userRepository.findById(id).ifPresent(user -> sessions.revokeAll(user.getUsername()));
         userRepository.deleteById(id);
     }
     
+    /**
+     * Ajoute une relation dans un seul sens. La messagerie privée exige aussi la relation réciproque.
+     *
+     * @param userId identifiant du compte
+     * @param friendId identifiant du contact
+     * @return compte après ajout du contact
+     */
     public User addFriend(Long userId, Long friendId) {
-        // Fetch the user and friend from the database
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found with id " + userId));
         User friend = userRepository.findById(friendId)
                 .orElseThrow(() -> new RuntimeException("Friend not found with id " + friendId));
 
-        // Add the friend to the user's friends list
         user.getFriends().add(friend);
 
-        // Save the updated user to the database
         return userRepository.save(user);
     }
     
+    /**
+     * Retire le contact du titulaire sans effacer les anciens messages de la conversation.
+     *
+     * @param userId identifiant du compte
+     * @param friendId identifiant du contact
+     * @return compte après suppression du contact
+     */
     public User removeFriend(Long userId, Long friendId) {
-        // Fetch the user and friend from the database
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found with id " + userId));
         User friend = userRepository.findById(friendId)
                 .orElseThrow(() -> new RuntimeException("Friend not found with id " + friendId));
 
-        // Remove the friend from the user's friends list
         user.getFriends().remove(friend);
 
-        // Save the updated user to the database
         return userRepository.save(user);
     }
 

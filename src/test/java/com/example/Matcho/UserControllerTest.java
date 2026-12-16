@@ -1,6 +1,5 @@
 package com.example.Matcho;
 
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -51,6 +50,10 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/**
+ * Teste les réponses du contrôleur isolé. Les autorisations de la chaîne HTTP sont couvertes dans
+ * BackendTest.
+ */
 class UserControllerTest {
 
     @Mock
@@ -102,17 +105,18 @@ class UserControllerTest {
     @Test
     void testCreateUser() throws Exception {
     	   when(roleRepository.findByName("USER")).thenReturn(role); 
-    	   when(profileRepository.save(any(Profile.class))).thenReturn(profile);
         when(userService.saveUser(any(User.class))).thenReturn(user);
 
         mockMvc.perform(post("/api/users/register")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"username\": \"testuser\", \"password\": \"password\", \"email\": \"testuser@example.com\", \"phoneNumber\": \"1234567890\", \"gender\": \"male\" }"))
+                .content("{ \"username\": \"testuser\", \"password\": \"testpassphrase123\", \"email\": \"testuser@example.com\", \"phoneNumber\": \"1234567890\", \"coins\": 500, \"role\": {\"id\":99}, \"gender\": \"male\", \"firstName\": \"A\", \"lastName\": \"B\" }"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("testuser"));
 
-        verify(userService, times(1)).saveUser(any(User.class));
-        verify(profileRepository, times(1)).save(any(Profile.class));
+        var submitted = org.mockito.ArgumentCaptor.forClass(User.class);
+        verify(userService).saveUser(submitted.capture());
+        org.junit.jupiter.api.Assertions.assertEquals(0, submitted.getValue().getCoins());
+        org.junit.jupiter.api.Assertions.assertSame(role, submitted.getValue().getRole());
         verify(roleRepository, times(1)).findByName("USER");
     }
 

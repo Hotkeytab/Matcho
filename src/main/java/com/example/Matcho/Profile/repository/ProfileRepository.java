@@ -8,14 +8,30 @@ import java.util.List;
 import java.util.Optional;
 import com.example.Matcho.Profile.model.Profile;
 
+/** Recherches par titulaire, localisation ou date de création. Les listes ne sont pas paginées. */
 @Repository
 public interface ProfileRepository extends JpaRepository<Profile, Long> {
-    // Find profile by user id
+    /**
+     * Recherche par identifiant du compte propriétaire. Le résultat est vide si le profil est absent.
+     *
+     * @param userId identifiant du compte
+     * @return profil du compte, si présent
+     */
     Optional<Profile> findByUserId(Long userId);
 
-    // Find profiles by location
+    /**
+     * Retourne les profils de la localité fournie, sans filtrage géographique par distance.
+     *
+     * @param location localité recherchée
+     * @return profils de la localité
+     */
     List<Profile> findByLocation(String location);
 
-    // Find profiles created after a certain date
+    /**
+     * Exclut les profils créés exactement à la date limite.
+     *
+     * @param date borne temporelle exclusive
+     * @return profils postérieurs à la borne
+     */
     List<Profile> findByCreatedAtAfter(LocalDateTime date);
 }

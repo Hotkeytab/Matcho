@@ -1,8 +1,6 @@
 package com.example.Matcho;
 
-
 import static org.mockito.Mockito.*;
-
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -22,6 +20,7 @@ import com.example.Matcho.User.repository.RoleRepository;
 import com.example.Matcho.User.repository.UserRepository;
 import com.example.Matcho.User.service.UserService;
 
+/** Vérifie les opérations de compte avec des dépôts simulés, sans requête SQL. */
 class UserServiceTest {
 
     @Mock
@@ -31,7 +30,7 @@ class UserServiceTest {
     private RoleRepository roleRepository;
 
     @Mock
-    private ProfileRepository profileRepository;
+    private com.example.Matcho.Auth.Sessions sessions;
 
     @InjectMocks
     private UserService userService;
@@ -70,8 +69,8 @@ class UserServiceTest {
 
     @Test
     void testSaveUser() {
+        user.setRole(null);
         when(roleRepository.findByName("USER")).thenReturn(role);
-        when(profileRepository.save(any(Profile.class))).thenReturn(profile);
         when(userRepository.save(any(User.class))).thenReturn(user);
 
         User savedUser = userService.saveUser(user);
@@ -81,7 +80,6 @@ class UserServiceTest {
         assertEquals(role, savedUser.getRole());
         assertEquals(profile, savedUser.getProfile());
         verify(userRepository, times(1)).save(user);
-        verify(profileRepository, times(1)).save(profile);
         verify(roleRepository, times(1)).findByName("USER");
     }
 
@@ -127,10 +125,12 @@ class UserServiceTest {
 
     @Test
     void testDeleteUser() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         doNothing().when(userRepository).deleteById(1L);
 
         userService.deleteUser(1L);
 
+        verify(sessions).revokeAll(user.getUsername());
         verify(userRepository, times(1)).deleteById(1L);
     }
 }

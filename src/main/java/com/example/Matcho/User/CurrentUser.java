@@ -1,0 +1,51 @@
+package com.example.Matcho.User;
+
+import com.example.Matcho.User.repository.UserRepository;
+import java.security.Principal;
+import org.springframework.stereotype.Component;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Résout l’identité authentifiée côté serveur pour éviter d’accepter un identifiant de titulaire fourni
+ * dans le corps HTTP.
+ */
+@Component
+public class CurrentUser {
+    private final UserRepository users;
+
+    /**
+     * Résout le titulaire depuis le dépôt des comptes.
+     * @param users accès aux comptes actifs
+     */
+    public CurrentUser(UserRepository users) {
+        this.users = users;
+    }
+
+    /**
+     * Exige une adresse confirmée et un âge déclaré de 18 ans au moins à la date UTC. Refuse avec 403 si
+     * la date manque.
+     *
+     * @param principal identité authentifiée par Spring Security
+     */
+    public void requireVideoAccess(Principal principal) {
+        var user = users.findByUsername(principal.getName());
+        if (user == null || !user.isEmailVerified() || user.getDateOfBirth() == null ||
+                user.getDateOfBirth().plusYears(18).isAfter(java.time.LocalDate.now(java.time.ZoneOffset.UTC)))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    }
+
+    /**
+     * Retourne l’identifiant du compte actif lié au principal ou refuse avec 403 s’il est absent ou
+     * désactivé.
+     *
+     * @param principal identité authentifiée par Spring Security
+     * @return identifiant interne du titulaire
+     */
+    public long id(Principal principal) {
+        var user = users.findByUsername(principal.getName());
+        if (user == null || !"active".equalsIgnoreCase(user.getStatus()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        return user.getId();
+    }
+}

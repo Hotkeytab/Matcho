@@ -25,7 +25,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 
-
+/** Vérifie les relations des salons historiques avec des comptes et dépôts simulés. */
 public class VideoChatServiceTest {
 
     @Mock
@@ -44,16 +44,13 @@ public class VideoChatServiceTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         
-        // Initialize VideoRoom
         videoRoom = new VideoRoom();
         videoRoom.setRoomName("Test Room");
         
-        // Initialize User
         user = new User();
         user.setId(1L);
         user.setUsername("testuser");
         
-        // Add user to participants
         Set<User> participants = new HashSet<>();
         participants.add(user);
         videoRoom.setParticipants(participants);  // Set participants including the user
@@ -96,27 +93,21 @@ public class VideoChatServiceTest {
         verify(videoRoomRepository, times(1)).save(videoRoom);
     }
 
-
     @Test
     void testRemoveUserFromRoom() {
-        // Setup participants with the user
         Set<User> participants = new HashSet<>();
         participants.add(user);
         videoRoom.setParticipants(participants);
 
-        // Ensure the video room is returned correctly by the repository
         when(videoRoomRepository.findByRoomName("Test Room")).thenReturn(Optional.of(videoRoom));
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(videoRoomRepository.save(any(VideoRoom.class))).thenReturn(videoRoom);  // Mock the save operation
 
-        // Call the method under test
         VideoRoom updatedRoom = videoChatService.removeUserFromRoom("Test Room", 1L);
 
-        // Assertions
         assertNotNull(updatedRoom);  // Ensure that updatedRoom is not null
         assertFalse(updatedRoom.getParticipants().contains(user));  // Ensure the user is removed from participants
 
-        // Verify interactions with the mock objects
         verify(videoRoomRepository, times(1)).findByRoomName("Test Room");
         verify(userRepository, times(1)).findById(1L);
         verify(videoRoomRepository, times(1)).save(videoRoom);

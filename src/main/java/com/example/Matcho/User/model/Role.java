@@ -9,6 +9,7 @@ import com.fasterxml.jackson.annotation.JsonManagedReference;
 
 import jakarta.persistence.*;
 
+/** Rôle associé aux comptes. Son nom sert à construire l’autorité Spring Security préfixée par ROLE_. */
 @Entity
 @Table(name = "roles")
 @JsonIgnoreProperties("users")
@@ -41,61 +42,74 @@ public class Role {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
+    /** @return identifiant technique attribué lors de la persistance */
 	public Long getId() {
 		return id;
 	}
 
+    /** @param id identifiant technique attribué lors de la persistance */
 	public void setId(Long id) {
 		this.id = id;
 	}
 
+    /** @return nom unique dans le référentiel */
 	public String getName() {
 		return name;
 	}
 
+    /** @param name nom unique dans le référentiel */
 	public void setName(String name) {
 		this.name = name;
 	}
 
+    /** @return description lisible associée au nom technique */
 	public String getDescription() {
 		return description;
 	}
 
+    /** @param description description lisible associée au nom technique */
 	public void setDescription(String description) {
 		this.description = description;
 	}
 
+    /** @return comptes auxquels ce rôle est affecté */
 	public Set<User> getUsers() {
 		return users;
 	}
 
+    /** @param users comptes auxquels ce rôle est affecté */
 	public void setUsers(Set<User> users) {
 		this.users = users;
 	}
 
+    /** @return privilèges liés par la relation de persistance */
 	public Set<Privilege> getPrivileges() {
 		return privileges;
 	}
 
+    /** @param privileges privilèges liés par la relation de persistance */
 	public void setPrivileges(Set<Privilege> privileges) {
 		this.privileges = privileges;
 	}
 
+    /** @return date de création enregistrée par le serveur */
 	public LocalDateTime getCreatedAt() {
 		return createdAt;
 	}
 
+    /** @param createdAt date de création enregistrée par le serveur */
 	public void setCreatedAt(LocalDateTime createdAt) {
 		this.createdAt = createdAt;
 	}
 
+    /** @return date de la dernière modification enregistrée */
 	public LocalDateTime getUpdatedAt() {
 		return updatedAt;
 	}
 
+    /** @param updatedAt date de la dernière modification enregistrée */
 	public void setUpdatedAt(LocalDateTime updatedAt) {
 		this.updatedAt = updatedAt;
 	}
 
-    // Getters and setters
 }

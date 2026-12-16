@@ -23,6 +23,7 @@ ext {
 }
 
 dependencies {
+    implementation "org.springframework.boot:spring-boot-starter-mail"
 
 	// JSON Web Token (JWT) Dependencies
 	implementation 'io.jsonwebtoken:jjwt-api:0.11.5'       // JJWT API for JWT handling
@@ -51,6 +52,7 @@ dependencies {
 	// Testing Dependencies
 	testImplementation 'org.springframework.boot:spring-boot-starter-test' // Testing support
 	testImplementation 'org.springframework.security:spring-security-test' // Security testing support
+    testRuntimeOnly "com.h2database:h2"
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher' // JUnit platform launcher for testing
 }
 
