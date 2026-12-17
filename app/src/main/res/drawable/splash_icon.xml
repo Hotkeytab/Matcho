@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône de démarrage : pastille dégradée de l'icône avec la caméra, dans le cercle de 192 dp sur 288 dp. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="160dp"
+        android:height="160dp"
+        android:gravity="center">
+        <shape android:shape="oval">
+            <gradient
+                android:angle="315"
+                android:centerColor="#FFFF2E7E"
+                android:endColor="#FFFFB547"
+                android:startColor="#FF7B5CFF" />
+        </shape>
+    </item>
+    <item
+        android:width="160dp"
+        android:height="160dp"
+        android:drawable="@drawable/ic_launcher_foreground"
+        android:gravity="center" />
+</layer-list>

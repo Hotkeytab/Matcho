@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les jetons de session (chiffrés par une clé Keystore propre à l'appareil) ne sont jamais sauvegardés. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="matcho_session.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="matcho_session.xml" />
+    </device-transfer>
+</data-extraction-rules>

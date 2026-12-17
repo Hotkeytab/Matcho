@@ -1,0 +1,17 @@
+*.iml
+.gradle
+/local.properties
+/.idea/
+/.kotlin/
+*.jks
+*.keystore
+.env
+.env.*
+/.matcho-local/
+/docs/PASSATION.md
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
