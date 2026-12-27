@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="matcho_night">#FF0B0812</color>
-    <color name="matcho_pink">#FFFF2E7E</color>
+    <!-- Palette Corail Romance (26/12/2026). -->
+    <color name="matcho_night">#FF1C0F24</color>
+    <color name="matcho_raspberry">#FFD6336C</color>
+    <color name="matcho_raspberry_deep">#FFC2255C</color>
+    <color name="matcho_ember">#FFC2410C</color>
 </resources>

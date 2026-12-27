@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_gift_sent">Gift sent</string>
+    <string name="wallet_gift_received">Gift received</string>
+    <string name="wallet_credit">Tokens added</string>
+    <string name="wallet_debit">Tokens used</string>
+</resources>

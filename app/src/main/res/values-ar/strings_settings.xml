@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_identity">الهوية</string>
+    <string name="settings_identity_private">خاص: لا يظهر أبداً للأعضاء الآخرين.</string>
+    <string name="settings_phone_invalid">رقم غير صالح</string>
+    <string name="settings_video_meetings">الفيديو واللقاءات</string>
+    <string name="settings_birth_locked">تم التصريح به: لا يمكن تعديله بعد الآن.</string>
+    <string name="settings_birth_needed">مطلوب لفتح الفيديو (18 سنة فما فوق). نهائي بعد الحفظ.</string>
+    <string name="settings_birth_minor">لن يُفتح الفيديو إلا عند بلوغ 18 سنة.</string>
+    <string name="settings_birth_final">%1$s · نهائي بعد الحفظ</string>
+    <string name="settings_confirm_birth_title">تأكيد تاريخ ميلادك؟</string>
+    <string name="settings_confirm_birth_body">%1$s — لن يمكن تعديله لاحقاً.</string>
+    <string name="action_confirm_short">تأكيد</string>
+    <string name="settings_password">كلمة المرور</string>
+    <string name="settings_current_password">كلمة المرور الحالية</string>
+    <string name="settings_confirm_new_password">تأكيد كلمة المرور الجديدة</string>
+    <string name="settings_password_logout_all">سيتم تسجيل خروج جميع أجهزتك: سجّل الدخول بعدها بكلمة المرور الجديدة.</string>
+    <string name="settings_change_password">تغيير كلمة المرور</string>
+    <string name="settings_devices">الأجهزة المتصلة</string>
+    <string name="settings_no_devices">لا توجد أجهزة.</string>
+    <string name="settings_logout_all">تسجيل الخروج من جميع الأجهزة</string>
+    <string name="settings_logout_all_title">تسجيل الخروج من كل الأجهزة؟</string>
+    <string name="settings_logout_all_body">سيتم تسجيل خروج هذا الجهاز أيضاً.</string>
+    <string name="settings_disconnect">تسجيل الخروج</string>
+    <string name="settings_unknown_device">جهاز غير معروف</string>
+    <string name="settings_this_device">هذا الجهاز</string>
+    <string name="settings_connected_at">متصل %1$s</string>
+    <string name="settings_leave">مغادرة</string>
+    <string name="blocked_load_failed">تعذّر تحميل الملفات المحظورة.</string>
+    <string name="blocked_empty_title">لا يوجد أي شخص محظور</string>
+    <string name="blocked_empty_body">احظر عضواً من المحادثة: لن يتمكن من التواصل معك بعد ذلك.</string>
+    <string name="blocked_member_number">العضو رقم %1$d</string>
+    <string name="blocked_label">محظور</string>
+    <string name="action_unblock">إلغاء الحظر</string>
+    <string name="unblock_title">إلغاء حظر %1$s؟</string>
+    <string name="unblock_body">سيتعيّن عليك الانتظار 24 ساعة قبل أن تتمكن من حظر هذا الملف مجدداً. لن تعودا صديقين تلقائياً. يمكنك دائماً الإبلاغ عنه.</string>
+    <string name="toast_account_updated">تم تحديث الحساب</string>
+    <string name="error_phone_taken">رقم الهاتف هذا مستخدم بالفعل في حساب آخر.</string>
+    <string name="error_password_change">كلمة المرور الحالية غير صحيحة أو كلمة المرور الجديدة غير صالحة (12 حرفاً على الأقل).</string>
+    <string name="toast_device_signed_out">تم تسجيل خروج الجهاز</string>
+    <string name="toast_unblocked">تم إلغاء حظر الملف. يمكنك حظره مجدداً بعد 24 ساعة.</string>
+</resources>

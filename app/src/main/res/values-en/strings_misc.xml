@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_enlarge_of">Enlarge %1$s’s photo</string>
+    <string name="photo_of">Photo of %1$s</string>
+    <string name="photo_unavailable_retry">Photo unavailable · Retry</string>
+    <string name="photo_close">Close the photo</string>
+    <string name="account_unavailable">Account unavailable</string>
+</resources>

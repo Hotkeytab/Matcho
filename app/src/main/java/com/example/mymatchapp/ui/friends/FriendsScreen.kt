@@ -2,7 +2,27 @@
 
 package com.example.mymatchapp.ui.friends
 
+import com.example.mymatchapp.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.rounded.Call
+import com.example.mymatchapp.ui.components.surfaceEdge
+import com.example.mymatchapp.ui.components.highlightEdge
+import androidx.compose.foundation.border
+import com.example.mymatchapp.ui.theme.coin
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import com.example.mymatchapp.ui.theme.MatchoGradients
+import com.example.mymatchapp.ui.theme.lettering
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -19,9 +39,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
@@ -38,7 +64,6 @@ import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -46,10 +71,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,11 +90,10 @@ import com.example.mymatchapp.data.social.FriendGraph
 import com.example.mymatchapp.ui.auth.flag
 import com.example.mymatchapp.ui.chat.relativeTime
 import com.example.mymatchapp.ui.components.AuroraBackground
-import com.example.mymatchapp.ui.components.MemberAvatar
+import com.example.mymatchapp.ui.components.ProfileAvatar
 import com.example.mymatchapp.ui.social.EncountersState
-import com.example.mymatchapp.ui.theme.MatchoAmber
-import com.example.mymatchapp.ui.theme.MatchoPink
 import com.example.mymatchapp.ui.theme.MyMatchappTheme
+import androidx.compose.ui.res.pluralStringResource
 
 @Composable
 fun FriendsScreen(
@@ -86,35 +106,73 @@ fun FriendsScreen(
     onCall: (Long) -> Unit,
     onAnswer: (Long, Boolean) -> Unit,
     onCancel: (Long) -> Unit,
-    onInvite: (Long) -> Unit,
-    onLike: (EncounterEntry) -> Unit,
     onFavorite: (EncounterEntry) -> Unit,
     modifier: Modifier = Modifier,
+    onVoiceCall: (Long) -> Unit = {},
     onFilterEncounters: (favoritesOnly: Boolean, likesOnly: Boolean) -> Unit = { _, _ -> },
     onMoreEncounters: () -> Unit = {},
+    search: @Composable () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(tab) { if (tab == 2 && !encounters.loaded) onLoadEncounters() }
+    // Affichage en grille ou en liste, gardé sur le téléphone.
+    val prefs = LocalContext.current.getSharedPreferences("friends_ui", android.content.Context.MODE_PRIVATE)
+    var grid by remember { mutableStateOf(prefs.getBoolean("grid", false)) }
+    LaunchedEffect(tab) { if (tab == 2) onLoadEncounters() }
 
+    var premium by remember { mutableStateOf(false) }
+    if (premium) {
+        AlertDialog(
+            onDismissRequest = { premium = false },
+            icon = { Icon(Icons.Rounded.Star, null, tint = MaterialTheme.colorScheme.coin) },
+            title = { Text(stringResource(R.string.premium_title)) },
+            text = {
+                Text(stringResource(R.string.premium_body))
+            },
+            confirmButton = { TextButton(onClick = { premium = false }) { Text(stringResource(R.string.action_got_it)) } },
+        )
+    }
     Column(modifier.fillMaxSize()) {
-        Text("Amis", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            val labels = listOf("Amis" to Icons.Rounded.Group, "Demandes" to Icons.Rounded.PersonAdd, "Rencontres" to Icons.Rounded.History)
-            labels.forEachIndexed { index, (label, icon) ->
-                SegmentedButton(
-                    selected = tab == index,
-                    onClick = { tab = index },
-                    shape = SegmentedButtonDefaults.itemShape(index, labels.size),
-                    icon = {
-                        if (index == 1 && graph.incoming.isNotEmpty()) {
-                            BadgedBox(badge = { Badge { Text("${graph.incoming.size}") } }) { Icon(icon, null, Modifier.size(18.dp)) }
-                        } else {
-                            Icon(icon, null, Modifier.size(18.dp))
-                        }
-                    },
-                ) { Text(label, maxLines = 1) }
+        val online = graph.friends.count { members[it]?.online == true }
+        val labels = listOf(stringResource(R.string.friends_tab_friends) to Icons.Rounded.Group, stringResource(R.string.friends_tab_requests) to Icons.Rounded.PersonAdd, stringResource(R.string.friends_tab_meetings) to Icons.Rounded.History)
+        Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(labels[tab].first, style = MaterialTheme.typography.displaySmall.copy(brush = MaterialTheme.colorScheme.lettering))
+            Text(
+                when (tab) {
+                    0 -> pluralStringResource(R.plurals.friends_summary, graph.friends.size, online, graph.friends.size)
+                    1 -> stringResource(R.string.friends_requests_summary, graph.incoming.size, graph.outgoing.size)
+                    else -> stringResource(R.string.friends_meetings_summary)
+                },
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+            IconButton(onClick = { grid = !grid; prefs.edit().putBoolean("grid", grid).apply() }) {
+                Icon(if (grid) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
+                    stringResource(if (grid) R.string.friends_show_list else R.string.friends_show_grid), tint = MaterialTheme.colorScheme.primary)
             }
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp))
+            .border(surfaceEdge(), RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)).padding(4.dp).selectableGroup()) {
+            labels.forEachIndexed { index, (label, icon) ->
+                val selected = tab == index
+                val tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                        .then(if (selected) Modifier.background(MatchoGradients.brand())
+                            .border(1.25.dp, highlightEdge(), RoundedCornerShape(20.dp)) else Modifier)
+                        .selectable(selected, role = Role.Tab, onClick = { tab = index }).padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    BadgedBox(badge = {
+                        if (index == 1 && graph.incoming.isNotEmpty()) Badge { Text("${graph.incoming.size}") }
+                    }) { Icon(icon, null, Modifier.size(22.dp), tint = tint) }
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = tint, textAlign = TextAlign.Center)
+                }
+            }
+        }
+        if (tab == 0) search()
         AnimatedContent(
             tab,
             transitionSpec = {
@@ -124,184 +182,220 @@ fun FriendsScreen(
             label = "friendsTab",
             modifier = Modifier.weight(1f),
         ) { current ->
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            // Sans cadre, comme Messages. Grille : cases adaptatives ; liste : une colonne avec séparateurs.
+            LazyVerticalGrid(
+                columns = if (grid) GridCells.Adaptive(150.dp) else GridCells.Fixed(1),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = com.example.mymatchapp.ui.shell.LocalTabBarInset.current.let { bar ->
+                    if (grid) PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bar)
+                    else PaddingValues(top = 8.dp, bottom = 8.dp + bar)
+                },
+                verticalArrangement = Arrangement.spacedBy(if (grid) 8.dp else 0.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when (current) {
-                    0 -> friendsTab(graph.friends, members, onMessage, onCall)
-                    1 -> requestsTab(graph, members, busy, onAnswer, onCancel)
-                    else -> encountersTab(encounters, members, graph, busy, onInvite, onLike, onFavorite, onMessage, onFilterEncounters, onMoreEncounters)
+                    0 -> friendsTab(graph.friends, members, grid, onMessage, onCall, onVoiceCall)
+                    1 -> requestsTab(graph, members, busy, grid, onAnswer, onCancel)
+                    else -> encountersTab(encounters, members, graph, busy, grid, onFavorite, onMessage, onFilterEncounters, onMoreEncounters) { premium = true }
                 }
             }
         }
     }
 }
 
-private fun LazyListScope.friendsTab(
+private fun LazyGridScope.friendsTab(
     friends: List<Long>,
     members: Map<Long, MemberCard>,
+    grid: Boolean,
     onMessage: (Long) -> Unit,
     onCall: (Long) -> Unit,
+    onVoiceCall: (Long) -> Unit,
 ) {
     if (friends.isEmpty()) {
-        item { EmptyState("Pas encore d'amis", "Like les personnes que tu rencontres en vidéo : si c'est réciproque, vous devenez amis.") }
+        item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(stringResource(R.string.friends_empty_title), stringResource(R.string.friends_empty_body)) }
         return
     }
     // En ligne d'abord.
     val sorted = friends.sortedWith(compareByDescending<Long> { members[it]?.online == true }.thenBy { members[it]?.username })
     items(sorted, key = { it }) { id ->
         val card = members[id]
-        PersonCard(card, id, Modifier.animateItem()) {
-            FilledTonalIconButton(onClick = { onMessage(id) }) { Icon(Icons.AutoMirrored.Rounded.Chat, "Écrire") }
-            FilledTonalIconButton(onClick = { onCall(id) }) { Icon(Icons.Rounded.Videocam, "Appel vidéo", tint = MatchoPink) }
+        PersonCard(card, id, grid, Modifier.animateItem()) {
+            FilledTonalIconButton(onClick = { onMessage(id) }) { Icon(Icons.AutoMirrored.Rounded.Chat, stringResource(R.string.action_write)) }
+            FilledTonalIconButton(onClick = { onVoiceCall(id) }) { Icon(Icons.Rounded.Call, stringResource(R.string.call_voice), tint = MaterialTheme.colorScheme.primary) }
+            FilledTonalIconButton(onClick = { onCall(id) }) { Icon(Icons.Rounded.Videocam, stringResource(R.string.call_video), tint = MaterialTheme.colorScheme.primary) }
         }
     }
 }
 
-private fun LazyListScope.requestsTab(
+private fun LazyGridScope.requestsTab(
     graph: FriendGraph,
     members: Map<Long, MemberCard>,
     busy: Set<Long>,
+    grid: Boolean,
     onAnswer: (Long, Boolean) -> Unit,
     onCancel: (Long) -> Unit,
 ) {
     if (graph.incoming.isEmpty() && graph.outgoing.isEmpty()) {
-        item { EmptyState("Aucune demande", "Les invitations reçues et envoyées apparaîtront ici.") }
+        item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(stringResource(R.string.requests_empty_title), stringResource(R.string.requests_empty_body)) }
         return
     }
     if (graph.incoming.isNotEmpty()) {
-        item { SectionTitle("Reçues") }
+        item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.requests_received)) }
         items(graph.incoming, key = { "in$it" }) { id ->
-            PersonCard(members[id], id, Modifier.animateItem()) {
+            PersonCard(members[id], id, grid, Modifier.animateItem()) {
                 if (id in busy) {
                     LoadingIndicator(Modifier.size(36.dp))
                 } else {
-                    IconButton(onClick = { onAnswer(id, false) }) { Icon(Icons.Rounded.Close, "Refuser") }
-                    FilledTonalIconButton(onClick = { onAnswer(id, true) }) { Icon(Icons.Rounded.Check, "Accepter", tint = MatchoPink) }
+                    IconButton(onClick = { onAnswer(id, false) }) { Icon(Icons.Rounded.Close, stringResource(R.string.action_decline)) }
+                    FilledTonalIconButton(onClick = { onAnswer(id, true) }) { Icon(Icons.Rounded.Check, stringResource(R.string.action_accept), tint = MaterialTheme.colorScheme.primary) }
                 }
             }
         }
     }
     if (graph.outgoing.isNotEmpty()) {
-        item { SectionTitle("Envoyées") }
+        item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.requests_sent)) }
         items(graph.outgoing, key = { "out$it" }) { id ->
-            PersonCard(members[id], id, Modifier.animateItem()) {
-                OutlinedButton(onClick = { onCancel(id) }, enabled = id !in busy) { Text("Annuler") }
+            PersonCard(members[id], id, grid, Modifier.animateItem()) {
+                OutlinedButton(onClick = { onCancel(id) }, enabled = id !in busy) { Text(stringResource(R.string.action_cancel)) }
             }
         }
     }
 }
 
-private fun LazyListScope.encountersTab(
+private fun LazyGridScope.encountersTab(
     state: EncountersState,
     members: Map<Long, MemberCard>,
     graph: FriendGraph,
     busy: Set<Long>,
-    onInvite: (Long) -> Unit,
-    onLike: (EncounterEntry) -> Unit,
+    grid: Boolean,
     onFavorite: (EncounterEntry) -> Unit,
     onMessage: (Long) -> Unit,
     onFilter: (Boolean, Boolean) -> Unit,
     onMore: () -> Unit,
+    onPremium: () -> Unit,
 ) {
-    item(key = "filters") {
+    item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = state.favoritesOnly,
                 onClick = { onFilter(!state.favoritesOnly, state.likesOnly) },
-                label = { Text("Favoris") },
-                leadingIcon = { Icon(Icons.Rounded.Star, null, Modifier.size(18.dp), tint = MatchoAmber) },
+                label = { Text(stringResource(R.string.meetings_favorites)) },
+                leadingIcon = { Icon(Icons.Rounded.Star, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.coin) },
             )
             FilterChip(
                 selected = state.likesOnly,
                 onClick = { onFilter(state.favoritesOnly, !state.likesOnly) },
-                label = { Text("Likés") },
-                leadingIcon = { Icon(Icons.Rounded.Favorite, null, Modifier.size(18.dp), tint = MatchoPink) },
+                label = { Text(stringResource(R.string.meetings_liked)) },
+                leadingIcon = { Icon(Icons.Rounded.Favorite, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) },
             )
         }
     }
     if (state.loading && state.items.isEmpty()) {
-        item { Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
+        item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
         return
     }
     if (state.items.isEmpty()) {
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             if (state.favoritesOnly || state.likesOnly) {
-                EmptyState("Rien ici", "Aucune rencontre ne correspond à ces filtres.")
+                EmptyState(stringResource(R.string.meetings_none_filtered_title), stringResource(R.string.meetings_none_filtered_body))
             } else {
-                EmptyState("Aucune rencontre", "Tes rencontres vidéo passées s'afficheront ici, pour liker après coup.")
+                EmptyState(stringResource(R.string.meetings_empty_title), stringResource(R.string.meetings_empty_body))
             }
         }
         return
     }
     items(state.items, key = { it.room }) { entry ->
         val card = members[entry.peer]
+        val canWrite = entry.peer in graph.friends && (entry.matched || entry.direct)
         PersonCard(
-            card, entry.peer, Modifier.animateItem(),
+            card, entry.peer, grid, Modifier.animateItem(),
             subtitle = listOfNotNull(
-                if (entry.direct) "Appel entre amis" else "Rencontre aléatoire",
+                when {
+                    entry.direct -> stringResource(R.string.meeting_video_call)
+                    canWrite -> stringResource(R.string.meeting_match)
+                    entry.liked -> stringResource(R.string.meeting_heart_sent)
+                    else -> stringResource(R.string.meeting_plain)
+                },
                 relativeTime(entry.startedAt).takeIf { it.isNotEmpty() },
             ).joinToString(" · "),
         ) {
             IconButton(onClick = { onFavorite(entry) }, enabled = entry.peer !in busy) {
                 Icon(
                     if (entry.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                    if (entry.favorite) "Retirer des favoris" else "Ajouter aux favoris",
-                    tint = if (entry.favorite) MatchoAmber else MaterialTheme.colorScheme.onSurfaceVariant,
+                    stringResource(if (entry.favorite) R.string.favorite_remove else R.string.favorite_add),
+                    tint = if (entry.favorite) MaterialTheme.colorScheme.coin else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            when {
-                entry.friend -> FilledTonalIconButton(onClick = { onMessage(entry.peer) }) { Icon(Icons.AutoMirrored.Rounded.Chat, "Écrire") }
-                entry.liked -> Icon(Icons.Rounded.Favorite, "Liké", tint = MatchoPink, modifier = Modifier.padding(12.dp))
-                else -> IconButton(onClick = { onLike(entry) }, enabled = entry.peer !in busy) {
-                    Icon(Icons.Rounded.FavoriteBorder, "Liker", tint = MatchoPink)
+            if (canWrite) {
+                FilledTonalIconButton(onClick = { onMessage(entry.peer) }) {
+                    Icon(Icons.AutoMirrored.Rounded.Chat, stringResource(R.string.action_write))
                 }
-            }
-            if (!entry.friend && entry.peer !in graph.outgoing && entry.peer !in graph.incoming) {
-                FilledTonalButton(onClick = { onInvite(entry.peer) }, enabled = entry.peer !in busy, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Icon(Icons.Rounded.PersonAdd, null, Modifier.size(18.dp))
+            } else {
+                FilledTonalIconButton(onClick = onPremium) {
+                    BadgedBox(badge = {
+                        Icon(Icons.Rounded.Lock, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.coin)
+                    }) {
+                        Icon(Icons.AutoMirrored.Rounded.Chat, stringResource(R.string.write_without_match))
+                    }
                 }
             }
         }
     }
     if (!state.endReached) {
         // Atteindre le bas de la liste charge la page suivante.
-        item(key = "more") {
+        item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
             LaunchedEffect(state.items.size) { onMore() }
             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(36.dp)) }
         }
     }
 }
 
+/** Membre sans cadre : ligne à séparateur (comme Messages) ou case de grille centrée. */
 @Composable
 private fun PersonCard(
     card: MemberCard?,
     id: Long,
+    grid: Boolean,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     actions: @Composable () -> Unit,
 ) {
-    val name = card?.username ?: "Membre #$id"
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f), modifier = modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            MemberAvatar(name, card?.photoUrl, 52.dp, online = card?.online == true)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    subtitle ?: listOfNotNull(
-                        if (card?.online == true) "En ligne" else null,
-                        card?.age?.let { "$it ans" },
-                        card?.country?.let(::flag),
-                    ).joinToString(" · ").ifEmpty { " " },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
+    val name = card?.username ?: stringResource(R.string.member_number, id)
+    val colors = MaterialTheme.colorScheme
+    val verified = if (card?.selfiePassed == true) stringResource(if (card.photoMatched) R.string.verified_photo else R.string.verified_selfie) else null
+    val status = subtitle ?: listOfNotNull(
+        stringResource(if (card?.online == true) R.string.inbox_online else R.string.status_offline),
+        card?.age?.let { pluralStringResource(R.plurals.register_age, it, it) },
+        card?.country?.let(::flag),
+    ).joinToString(" · ").ifEmpty { " " }
+    if (grid) {
+        Column(modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            ProfileAvatar(name, card?.photoUrl, 84.dp, online = card?.online == true)
+            Spacer(Modifier.size(8.dp))
+            Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center)
+            if (verified != null) Text(verified, style = MaterialTheme.typography.labelSmall, color = colors.primary, maxLines = 1)
+            Text(status, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Spacer(Modifier.size(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { actions() }
+        }
+    } else {
+        Row(modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProfileAvatar(name, card?.photoUrl, 56.dp, online = card?.online == true)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(vertical = 14.dp)) {
+                        Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (verified != null) Text(verified, style = MaterialTheme.typography.labelSmall, color = colors.primary)
+                        Text(status, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { actions() }
+                }
+                HorizontalDivider(color = colors.outlineVariant.copy(alpha = .36f), thickness = .5.dp)
+            }
         }
     }
 }
@@ -314,6 +408,7 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun EmptyState(title: String, text: String) {
     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Rounded.FavoriteBorder, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
@@ -334,7 +429,7 @@ private fun FriendsPreview() {
                 ),
                 encounters = EncountersState(),
                 busy = emptySet(),
-                onLoadEncounters = {}, onMessage = {}, onCall = {}, onAnswer = { _, _ -> }, onCancel = {}, onInvite = {}, onLike = {}, onFavorite = {},
+                onLoadEncounters = {}, onMessage = {}, onCall = {}, onAnswer = { _, _ -> }, onCancel = {}, onFavorite = {},
             )
         }
     }

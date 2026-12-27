@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_enlarge_of">تكبير صورة %1$s</string>
+    <string name="photo_of">صورة %1$s</string>
+    <string name="photo_unavailable_retry">الصورة غير متاحة · أعد المحاولة</string>
+    <string name="photo_close">إغلاق الصورة</string>
+    <string name="account_unavailable">الحساب غير متاح</string>
+</resources>

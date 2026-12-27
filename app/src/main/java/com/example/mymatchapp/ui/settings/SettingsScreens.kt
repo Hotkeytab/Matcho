@@ -2,6 +2,8 @@
 
 package com.example.mymatchapp.ui.settings
 
+import com.example.mymatchapp.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,6 +96,7 @@ import kotlinx.coroutines.delay
 import java.util.Calendar
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
+import androidx.compose.ui.res.pluralStringResource
 
 // --- Cadre commun -----------------------------------------------------------------------------
 
@@ -114,7 +117,7 @@ private fun SettingsScaffold(
     }
     Column(modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back)) }
             Text(title, style = MaterialTheme.typography.headlineMedium)
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { MessageBanner(state.error, state.info) }
@@ -140,7 +143,7 @@ private fun ScrollingColumn(content: @Composable () -> Unit) {
 fun AccountScreen(me: Me, onBack: () -> Unit, onSaved: () -> Unit, modifier: Modifier = Modifier) {
     val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory)
     val state by vm.state.collectAsStateWithLifecycle()
-    SettingsScaffold("Mon compte", state, onBack, vm::clearMessages, modifier) {
+    SettingsScaffold(stringResource(R.string.profile_account), state, onBack, vm::clearMessages, modifier) {
         AccountContent(me, state.busy, onSave = { update -> vm.saveAccount(me.id, update, onSaved) })
     }
 }
@@ -170,38 +173,38 @@ fun AccountContent(me: Me, busy: Boolean, onSave: (AccountUpdate) -> Unit) {
 
     ScrollingColumn {
         GlassCard(Modifier.fillMaxWidth().staggeredEnter(0), contentPadding = 20.dp) {
-            Text("Identité", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_identity), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Privé : jamais affiché aux autres membres.",
+                stringResource(R.string.settings_identity_private),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            MatchoTextField(firstName, "Prénom", leadingIcon = Icons.Rounded.Badge, capitalization = KeyboardCapitalization.Words)
-            MatchoTextField(lastName, "Nom", leadingIcon = Icons.Rounded.Badge, capitalization = KeyboardCapitalization.Words)
+            MatchoTextField(firstName, stringResource(R.string.register_first_name), leadingIcon = Icons.Rounded.Badge, capitalization = KeyboardCapitalization.Words)
+            MatchoTextField(lastName, stringResource(R.string.register_last_name), leadingIcon = Icons.Rounded.Badge, capitalization = KeyboardCapitalization.Words)
             MatchoTextField(
-                phone, "Téléphone",
+                phone, stringResource(R.string.register_phone),
                 leadingIcon = Icons.Rounded.Phone,
                 keyboardType = KeyboardType.Phone,
                 imeAction = ImeAction.Done,
                 isError = !phoneValid,
-                supportingText = if (!phoneValid) "Numéro invalide" else null,
+                supportingText = if (!phoneValid) stringResource(R.string.settings_phone_invalid) else null,
             )
-            Text("Je suis", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.register_i_am), style = MaterialTheme.typography.titleSmall)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 GENDERS.forEachIndexed { index, (value, label) ->
                     SegmentedButton(
                         selected = gender == value,
                         onClick = { gender = value },
                         shape = SegmentedButtonDefaults.itemShape(index, GENDERS.size),
-                    ) { Text(label) }
+                    ) { Text(stringResource(label)) }
                 }
             }
         }
 
         GlassCard(Modifier.fillMaxWidth().staggeredEnter(1), contentPadding = 20.dp) {
-            Text("Vidéo et rencontres", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_video_meetings), style = MaterialTheme.typography.titleMedium)
             PickerField(
-                label = "Pays",
+                label = stringResource(R.string.register_country),
                 value = country?.let { "${flag(it)}  ${countryName(it)}" },
                 onClick = { pickingCountry = true },
                 leadingIcon = Icons.Rounded.Public,
@@ -209,30 +212,30 @@ fun AccountContent(me: Me, busy: Boolean, onSave: (AccountUpdate) -> Unit) {
             val age = birthMillis?.let(::ageFrom)
             if (me.dateOfBirth != null) {
                 PickerField(
-                    label = "Date de naissance",
-                    value = me.age?.let { "$it ans" } ?: me.dateOfBirth,
+                    label = stringResource(R.string.register_birth_date),
+                    value = me.age?.let { pluralStringResource(R.plurals.register_age, it, it) } ?: me.dateOfBirth,
                     onClick = {},
                     leadingIcon = Icons.Rounded.Cake,
-                    supportingText = "Déjà déclarée : elle ne peut plus être modifiée.",
+                    supportingText = stringResource(R.string.settings_birth_locked),
                 )
             } else {
                 PickerField(
-                    label = "Date de naissance",
+                    label = stringResource(R.string.register_birth_date),
                     value = birthMillis?.let(::longDate),
                     onClick = { pickingDate = true },
                     leadingIcon = Icons.Rounded.Cake,
                     isError = age != null && age < 18,
                     supportingText = when {
-                        age == null -> "Nécessaire pour débloquer la vidéo (18 ans révolus). Définitive une fois enregistrée."
-                        age < 18 -> "La vidéo n'ouvrira qu'à 18 ans."
-                        else -> "$age ans · définitive une fois enregistrée"
+                        age == null -> stringResource(R.string.settings_birth_needed)
+                        age < 18 -> stringResource(R.string.settings_birth_minor)
+                        else -> stringResource(R.string.settings_birth_final, pluralStringResource(R.plurals.register_age, age, age))
                     },
                 )
             }
         }
 
         GradientButton(
-            "Enregistrer",
+            stringResource(R.string.action_save),
             onClick = { if (update.dateOfBirth != null) confirmBirth = true else onSave(update) },
             enabled = changed && phoneValid && !busy,
             loading = busy,
@@ -257,9 +260,9 @@ fun AccountContent(me: Me, busy: Boolean, onSave: (AccountUpdate) -> Unit) {
                 TextButton(
                     onClick = { birthMillis = picker.selectedDateMillis; pickingDate = false },
                     enabled = picker.selectedDateMillis != null,
-                ) { Text("Valider") }
+                ) { Text(stringResource(R.string.action_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Annuler") } },
+            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text(stringResource(R.string.action_cancel)) } },
         ) { DatePicker(picker) }
     }
     if (pickingCountry) {
@@ -267,9 +270,9 @@ fun AccountContent(me: Me, busy: Boolean, onSave: (AccountUpdate) -> Unit) {
     }
     if (confirmBirth) {
         ConfirmDialog(
-            title = "Confirmer ta date de naissance ?",
-            text = "${birthMillis?.let(::longDate)} — elle ne pourra plus être modifiée ensuite.",
-            action = "Confirmer",
+            title = stringResource(R.string.settings_confirm_birth_title),
+            text = stringResource(R.string.settings_confirm_birth_body, birthMillis?.let(::longDate).orEmpty()),
+            action = stringResource(R.string.action_confirm_short),
             onDismiss = { confirmBirth = false },
             onConfirm = { confirmBirth = false; onSave(update) },
         )
@@ -283,7 +286,7 @@ fun SecurityScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory)
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadDevices() }
-    SettingsScaffold("Sécurité", state, onBack, vm::clearMessages, modifier) {
+    SettingsScaffold(stringResource(R.string.profile_security), state, onBack, vm::clearMessages, modifier) {
         SecurityContent(state, onChangePassword = vm::changePassword, onRevoke = vm::revokeDevice, onRevokeAll = vm::revokeAllDevices)
     }
 }
@@ -306,28 +309,28 @@ fun SecurityContent(
 
     ScrollingColumn {
         GlassCard(Modifier.fillMaxWidth().staggeredEnter(0), contentPadding = 20.dp) {
-            Text("Mot de passe", style = MaterialTheme.typography.titleMedium)
-            MatchoPasswordField(current, "Mot de passe actuel", leadingIcon = Icons.Rounded.Lock, imeAction = ImeAction.Next)
+            Text(stringResource(R.string.settings_password), style = MaterialTheme.typography.titleMedium)
+            MatchoPasswordField(current, stringResource(R.string.settings_current_password), leadingIcon = Icons.Rounded.Lock, imeAction = ImeAction.Next)
             MatchoPasswordField(
-                next, "Nouveau mot de passe",
+                next, stringResource(R.string.forgot_new_password),
                 leadingIcon = Icons.Rounded.LockReset,
                 imeAction = ImeAction.Next,
                 isError = next.text.isNotEmpty() && !nextValid,
-                supportingText = if (nextBytes > 72) "72 octets maximum" else "12 caractères minimum",
+                supportingText = stringResource(if (nextBytes > 72) R.string.register_password_max else R.string.register_password_min),
             )
             MatchoPasswordField(
-                repeat, "Confirmer le nouveau mot de passe",
+                repeat, stringResource(R.string.settings_confirm_new_password),
                 leadingIcon = Icons.Rounded.LockReset,
                 isError = repeat.text.isNotEmpty() && !matches,
-                supportingText = if (repeat.text.isNotEmpty() && !matches) "Les mots de passe diffèrent" else null,
+                supportingText = if (repeat.text.isNotEmpty() && !matches) stringResource(R.string.forgot_passwords_differ) else null,
             )
             Text(
-                "Tous tes appareils seront déconnectés : reconnecte-toi ensuite avec le nouveau mot de passe.",
+                stringResource(R.string.settings_password_logout_all),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             GradientButton(
-                "Changer le mot de passe",
+                stringResource(R.string.settings_change_password),
                 onClick = { onChangePassword(current.text.toString(), next.text.toString()) },
                 enabled = current.text.isNotEmpty() && nextValid && matches && !state.busy,
                 loading = state.busy,
@@ -336,11 +339,11 @@ fun SecurityContent(
         }
 
         GlassCard(Modifier.fillMaxWidth().staggeredEnter(1), contentPadding = 20.dp) {
-            Text("Appareils connectés", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_devices), style = MaterialTheme.typography.titleMedium)
             val devices = state.devices
             when {
                 devices == null -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
-                devices.isEmpty() -> Text("Aucun appareil.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                devices.isEmpty() -> Text(stringResource(R.string.settings_no_devices), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> devices.forEach { device ->
                     DeviceRow(device, isCurrent = device.id == state.currentSessionId, enabled = !state.busy, onRevoke = { onRevoke(device.id) })
                 }
@@ -348,16 +351,16 @@ fun SecurityContent(
             OutlinedButton(onClick = { confirmAll = true }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Devices, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Déconnecter tous les appareils")
+                Text(stringResource(R.string.settings_logout_all))
             }
         }
     }
 
     if (confirmAll) {
         ConfirmDialog(
-            title = "Tout déconnecter ?",
-            text = "Cet appareil sera aussi déconnecté.",
-            action = "Déconnecter",
+            title = stringResource(R.string.settings_logout_all_title),
+            text = stringResource(R.string.settings_logout_all_body),
+            action = stringResource(R.string.settings_disconnect),
             onDismiss = { confirmAll = false },
             onConfirm = { confirmAll = false; onRevokeAll() },
         )
@@ -371,17 +374,17 @@ private fun DeviceRow(device: Device, isCurrent: Boolean, enabled: Boolean, onRe
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                device.device?.takeIf { it.isNotBlank() } ?: "Appareil inconnu",
+                device.device?.takeIf { it.isNotBlank() } ?: stringResource(R.string.settings_unknown_device),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2,
             )
             Text(
-                if (isCurrent) "Cet appareil" else "Connecté ${relativeTime(device.createdAt)}",
+                if (isCurrent) stringResource(R.string.settings_this_device) else stringResource(R.string.settings_connected_at, relativeTime(device.createdAt)),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onClick = onRevoke, enabled = enabled) { Text(if (isCurrent) "Quitter" else "Retirer") }
+        TextButton(onClick = onRevoke, enabled = enabled) { Text(stringResource(if (isCurrent) R.string.settings_leave else R.string.action_remove)) }
     }
 }
 
@@ -392,8 +395,16 @@ fun BlockedScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory)
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadBlocked() }
-    SettingsScaffold("Membres bloqués", state, onBack, vm::clearMessages, modifier) {
-        BlockedContent(state.blocked, state.blockedCards, state.busy, onUnblock = vm::unblock)
+    SettingsScaffold(stringResource(R.string.profile_blocked), state, onBack, vm::clearMessages, modifier) {
+        if (state.blockedLoadFailed) {
+            Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+                Text(stringResource(R.string.blocked_load_failed))
+                OutlinedButton(onClick = vm::loadBlocked) { Text(stringResource(R.string.action_retry)) }
+            }
+        } else {
+            BlockedContent(state.blocked, state.blockedCards, state.busy, onUnblock = vm::unblock)
+        }
     }
 }
 
@@ -409,9 +420,9 @@ fun BlockedContent(blocked: List<Long>?, cards: Map<Long, MemberCard>, busy: Boo
         ) {
             Icon(Icons.Rounded.Block, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.size(12.dp))
-            Text("Personne n'est bloqué", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.blocked_empty_title), style = MaterialTheme.typography.titleLarge)
             Text(
-                "Bloque un membre depuis une conversation : il ne pourra plus te contacter.",
+                stringResource(R.string.blocked_empty_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -429,10 +440,10 @@ fun BlockedContent(blocked: List<Long>?, cards: Map<Long, MemberCard>, busy: Boo
                         MemberAvatar(card?.username ?: "?", card?.photoUrl, 48.dp)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(card?.username ?: "Membre n°$id", style = MaterialTheme.typography.titleMedium)
-                            Text("Bloqué", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                            Text(card?.username ?: stringResource(R.string.blocked_member_number, id), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.blocked_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                         }
-                        TextButton(onClick = { confirm = id }, enabled = !busy) { Text("Débloquer") }
+                        TextButton(onClick = { confirm = id }, enabled = !busy) { Text(stringResource(R.string.action_unblock)) }
                     }
                 }
             }
@@ -440,9 +451,9 @@ fun BlockedContent(blocked: List<Long>?, cards: Map<Long, MemberCard>, busy: Boo
     }
     confirm?.let { id ->
         ConfirmDialog(
-            title = "Débloquer ${cards[id]?.username ?: "ce membre"} ?",
-            text = "Vous ne redevenez pas amis automatiquement : une nouvelle invitation sera nécessaire.",
-            action = "Débloquer",
+            title = stringResource(R.string.unblock_title, cards[id]?.username ?: stringResource(R.string.inbox_this_member)),
+            text = stringResource(R.string.unblock_body),
+            action = stringResource(R.string.action_unblock),
             onDismiss = { confirm = null },
             onConfirm = { confirm = null; onUnblock(id) },
         )
@@ -486,4 +497,4 @@ private fun SecurityPreview() {
 internal val TRANSLATION_LANGUAGES = listOf("fr", "en", "ar", "es", "de", "it", "pt", "tr", "ru", "zh", "ja", "nl", "pl")
 
 internal fun languageName(code: String): String =
-    Locale.forLanguageTag(code).getDisplayLanguage(Locale.FRENCH).replaceFirstChar { it.titlecase(Locale.FRENCH) }
+    Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) }

@@ -1,5 +1,11 @@
 package com.example.mymatchapp.ui.auth
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
+import com.example.mymatchapp.R
+import androidx.compose.ui.res.stringResource
+import com.example.mymatchapp.ui.theme.success
+import com.example.mymatchapp.ui.theme.coin
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -88,17 +94,17 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
-private val USERNAME = Regex("[a-zA-Z0-9_.-]{3,48}")
+internal val USERNAME = Regex("[a-zA-Z0-9_.-]{3,48}")
 private val EMAIL = Regex("[^@ ]+@[^@ ]+[.][^@ ]+")
 internal val PHONE = Regex("[+0-9 ().-]{6,24}")
-internal val GENDERS = listOf("female" to "Femme", "male" to "Homme", "other" to "Autre")
+internal val GENDERS = listOf("female" to R.string.gender_female, "male" to R.string.gender_male, "other" to R.string.gender_other)
 
-private data class StepInfo(val title: String, val subtitle: String)
+private data class StepInfo(@param:StringRes val title: Int, @param:StringRes val subtitle: Int)
 
 private val STEPS = listOf(
-    StepInfo("Ton compte", "Ton pseudo est la seule chose que les autres verront."),
-    StepInfo("Qui es-tu ?", "Ton nom reste privé, jamais affiché aux membres."),
-    StepInfo("Derniers détails", "La vidéo est réservée aux 18 ans et plus."),
+    StepInfo(R.string.register_step_account, R.string.register_step_account_hint),
+    StepInfo(R.string.register_step_identity, R.string.register_step_identity_hint),
+    StepInfo(R.string.register_step_details, R.string.register_step_details_hint),
 )
 
 /** Inscription en trois étapes, avec progression ondulée et transitions directionnelles. */
@@ -142,12 +148,12 @@ fun RegisterWizard(
         GlassCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalIconButton(onClick = back, enabled = !action.busy) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Retour")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
                 }
                 Spacer(Modifier.width(12.dp))
                 LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(12.dp))
-                Text("${step + 1}/${STEPS.size}", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.register_step_count, step + 1, STEPS.size), style = MaterialTheme.typography.labelLarge)
             }
             AnimatedContent(
                 targetState = step,
@@ -159,9 +165,9 @@ fun RegisterWizard(
                 label = "step",
             ) { current ->
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(STEPS[current].title, style = MaterialTheme.typography.headlineMedium)
+                    Text(stringResource(STEPS[current].title), style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        STEPS[current].subtitle,
+                        stringResource(STEPS[current].subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -175,7 +181,7 @@ fun RegisterWizard(
             MessageBanner(action.error, action.info)
             val last = step == STEPS.lastIndex
             GradientButton(
-                text = if (last) "Créer mon compte" else "Continuer",
+                text = if (last) stringResource(R.string.register_create) else stringResource(R.string.action_continue),
                 icon = if (last) Icons.Rounded.Celebration else Icons.AutoMirrored.Rounded.ArrowForward,
                 enabled = stepValid,
                 loading = action.busy,
@@ -201,7 +207,7 @@ fun RegisterWizard(
                 },
             )
         }
-        TextButton(onClick = onExit, enabled = !action.busy) { Text("J'ai déjà un compte") }
+        TextButton(onClick = onExit, enabled = !action.busy) { Text(stringResource(R.string.register_have_account)) }
     }
 }
 
@@ -212,17 +218,17 @@ private fun AccountStep(username: TextFieldState, email: TextFieldState, passwor
     val badUsername = username.text.isNotEmpty() && !USERNAME.matches(username.text)
     val badEmail = email.text.isNotEmpty() && !EMAIL.matches(email.text.trim())
     MatchoTextField(
-        username, "Pseudo", leadingIcon = Icons.Rounded.Person, isError = badUsername,
-        supportingText = if (badUsername) "3 à 48 caractères : lettres, chiffres, _ . -" else null,
+        username, stringResource(R.string.register_username), leadingIcon = Icons.Rounded.Person, isError = badUsername,
+        supportingText = if (badUsername) stringResource(R.string.register_username_rule) else null,
     )
     MatchoTextField(
-        email, "E-mail", leadingIcon = Icons.Rounded.AlternateEmail, keyboardType = KeyboardType.Email,
-        isError = badEmail, supportingText = if (badEmail) "Adresse e-mail invalide" else null,
+        email, stringResource(R.string.register_email), leadingIcon = Icons.Rounded.AlternateEmail, keyboardType = KeyboardType.Email,
+        isError = badEmail, supportingText = if (badEmail) stringResource(R.string.register_email_invalid) else null,
     )
     MatchoPasswordField(
-        password, "Mot de passe", leadingIcon = Icons.Rounded.Lock, imeAction = ImeAction.Done,
+        password, stringResource(R.string.login_password), leadingIcon = Icons.Rounded.Lock, imeAction = ImeAction.Done,
         isError = passwordBytes > 72,
-        supportingText = if (passwordBytes > 72) "72 octets maximum" else "12 caractères minimum",
+        supportingText = if (passwordBytes > 72) stringResource(R.string.register_password_max) else stringResource(R.string.register_password_min),
     )
     PasswordStrength(password.text.toString())
 }
@@ -240,10 +246,10 @@ private fun PasswordStrength(password: String) {
     }
     val (label, color) = when {
         password.isEmpty() -> "" to MaterialTheme.colorScheme.outline
-        password.length < 12 -> "Trop court" to MaterialTheme.colorScheme.error
-        score <= 2 -> "Correct" to MatchoAmber
-        score <= 3 -> "Solide" to MaterialTheme.colorScheme.secondary
-        else -> "Excellent" to SuccessGreen
+        password.length < 12 -> stringResource(R.string.register_strength_short) to MaterialTheme.colorScheme.error
+        score <= 2 -> stringResource(R.string.register_strength_fair) to MaterialTheme.colorScheme.coin
+        score <= 3 -> stringResource(R.string.register_strength_good) to MaterialTheme.colorScheme.secondary
+        else -> stringResource(R.string.register_strength_great) to MaterialTheme.colorScheme.success
     }
     val animatedColor by animateColorAsState(color, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "strengthColor")
     val fraction by animateFloatAsState(score / 5f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "strength")
@@ -269,17 +275,23 @@ private fun IdentityStep(
     gender: String,
     onGender: (String) -> Unit,
 ) {
-    MatchoTextField(firstName, "Prénom", leadingIcon = Icons.Rounded.Badge, capitalization = KeyboardCapitalization.Words)
-    MatchoTextField(lastName, "Nom", leadingIcon = Icons.Rounded.Badge, capitalization = KeyboardCapitalization.Words)
-    MatchoTextField(phone, "Téléphone", leadingIcon = Icons.Rounded.Phone, keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done)
-    Text("Je suis", style = MaterialTheme.typography.titleSmall)
+    MatchoTextField(firstName, stringResource(R.string.register_first_name), leadingIcon = Icons.Rounded.Badge, capitalization = KeyboardCapitalization.Words)
+    MatchoTextField(lastName, stringResource(R.string.register_last_name), leadingIcon = Icons.Rounded.Badge, capitalization = KeyboardCapitalization.Words)
+    MatchoTextField(phone, stringResource(R.string.register_phone), leadingIcon = Icons.Rounded.Phone, keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done)
+    GenderPicker(gender, onGender)
+}
+
+/** Choix du genre (boutons segmentés), partagé avec l'inscription Google. */
+@Composable
+internal fun GenderPicker(gender: String, onGender: (String) -> Unit) {
+    Text(stringResource(R.string.register_i_am), style = MaterialTheme.typography.titleSmall)
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         GENDERS.forEachIndexed { index, (value, label) ->
             SegmentedButton(
                 selected = gender == value,
                 onClick = { onGender(value) },
                 shape = SegmentedButtonDefaults.itemShape(index, GENDERS.size),
-            ) { Text(label) }
+            ) { Text(stringResource(label)) }
         }
     }
 }
@@ -288,7 +300,7 @@ private fun IdentityStep(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DetailsStep(
+internal fun DetailsStep(
     birthMillis: Long?,
     onBirth: (Long) -> Unit,
     country: String,
@@ -299,19 +311,19 @@ private fun DetailsStep(
     val age = birthMillis?.let(::ageFrom)
 
     PickerField(
-        label = "Date de naissance",
+        label = stringResource(R.string.register_birth_date),
         value = birthMillis?.let(::longDate),
         onClick = { pickingDate = true },
         leadingIcon = Icons.Rounded.Cake,
         isError = age != null && age < 18,
         supportingText = when {
             age == null -> null
-            age < 18 -> "Tu pourras t'inscrire, mais la vidéo n'ouvrira qu'à 18 ans."
-            else -> "$age ans"
+            age < 18 -> stringResource(R.string.register_under_18)
+            else -> pluralStringResource(R.plurals.register_age, age, age)
         },
     )
     PickerField(
-        label = "Pays",
+        label = stringResource(R.string.register_country),
         value = "${flag(country)}  ${countryName(country)}",
         onClick = { pickingCountry = true },
         leadingIcon = Icons.Rounded.Public,
@@ -333,9 +345,9 @@ private fun DetailsStep(
                 TextButton(
                     onClick = { state.selectedDateMillis?.let(onBirth); pickingDate = false },
                     enabled = state.selectedDateMillis != null,
-                ) { Text("Valider") }
+                ) { Text(stringResource(R.string.action_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Annuler") } },
+            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text(stringResource(R.string.action_cancel)) } },
         ) { DatePicker(state) }
     }
 
@@ -357,9 +369,9 @@ internal fun CountrySheet(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding()) {
-            Text("Ton pays", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.register_country_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(12.dp))
-            MatchoTextField(query, "Rechercher", leadingIcon = Icons.Rounded.Search, imeAction = ImeAction.Search)
+            MatchoTextField(query, stringResource(R.string.action_search), leadingIcon = Icons.Rounded.Search, imeAction = ImeAction.Search)
             Spacer(Modifier.height(8.dp))
             LazyColumn {
                 items(filtered, key = { it.first }) { (code, name) ->
@@ -390,7 +402,7 @@ internal fun isoDate(utcMillis: Long): String =
     SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(utcMillis)
 
 internal fun longDate(utcMillis: Long): String =
-    DateFormat.getDateInstance(DateFormat.LONG, Locale.FRENCH).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(utcMillis)
+    DateFormat.getDateInstance(DateFormat.LONG, Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(utcMillis)
 
 internal fun ageFrom(utcMillis: Long): Int {
     val birth = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMillis }
@@ -401,7 +413,7 @@ internal fun ageFrom(utcMillis: Long): Int {
 }
 
 internal fun countryName(code: String): String =
-    Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.FRENCH).ifBlank { code }
+    Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.getDefault()).ifBlank { code }
 
 /** Drapeau emoji à partir des « regional indicator symbols ». */
 internal fun flag(code: String): String {

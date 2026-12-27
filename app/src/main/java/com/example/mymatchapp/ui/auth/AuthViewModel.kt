@@ -1,5 +1,7 @@
 package com.example.mymatchapp.ui.auth
 
+import com.example.mymatchapp.ui.i18n.AppText
+import com.example.mymatchapp.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -8,6 +10,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.mymatchapp.MatchoApplication
 import com.example.mymatchapp.data.api.ApiException
 import com.example.mymatchapp.data.api.MatchoApi
+import com.example.mymatchapp.data.api.GoogleOutcome
+import com.example.mymatchapp.data.api.GoogleProfileNeeded
+import com.example.mymatchapp.data.api.GoogleSignup
 import com.example.mymatchapp.data.api.Me
 import com.example.mymatchapp.data.api.RegisterRequest
 import com.example.mymatchapp.data.auth.SessionManager
@@ -31,9 +36,14 @@ sealed interface SessionState {
 /** Retour d'une action utilisateur (connexion, inscription, code e-mail...). */
 data class ActionState(val busy: Boolean = false, val error: String? = null, val info: String? = null)
 
+/** Nouveau membre Google : profil à compléter. Le jeton reste en mémoire seulement (valable 1 h). */
+class GooglePending internal constructor(internal val idToken: String, val needed: GoogleProfileNeeded)
+
 class AuthViewModel(
     private val api: MatchoApi,
     private val session: SessionManager,
+    /** Appelé avant la déconnexion, JWT encore valide (oubli de l'appareil pour les notifications). */
+    private val beforeLogout: suspend () -> Unit = {},
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<SessionState>(SessionState.Loading)
@@ -41,6 +51,9 @@ class AuthViewModel(
 
     private val _action = MutableStateFlow(ActionState())
     val action: StateFlow<ActionState> = _action.asStateFlow()
+
+    private val _google = MutableStateFlow<GooglePending?>(null)
+    val google: StateFlow<GooglePending?> = _google.asStateFlow()
 
     init {
         // Connexion, déconnexion ou session refusée au renouvellement : l'état suit les jetons.
@@ -76,21 +89,66 @@ class AuthViewModel(
         session.open(api.login(request.username, request.password))
     }
 
+    /** Jeton Google obtenu : compte existant ou lié par l'adresse → session ; sinon profil à compléter. */
+    fun google(idToken: String) = act {
+        when (val outcome = googleCall { api.google(idToken) }) {
+            is GoogleOutcome.SignedIn -> session.open(outcome.tokens)
+            is GoogleOutcome.NeedsProfile -> _google.value = GooglePending(idToken, outcome.needed)
+        }
+    }
+
+    fun googleSignup(profile: GoogleSignup) = act {
+        val pending = _google.value ?: return@act
+        val outcome = try {
+            googleCall { api.google(pending.idToken, profile) }
+        } catch (e: ApiException) {
+            // Jeton expiré (plus d'une heure) : il faut repasser par Google.
+            if (e.code == 401) _google.value = null
+            throw e
+        }
+        if (outcome is GoogleOutcome.SignedIn) {
+            _google.value = null
+            session.open(outcome.tokens)
+        }
+    }
+
+    fun cancelGoogle() {
+        _google.value = null
+        clearMessages()
+    }
+
+    /** Message d'erreur affiché quand la fenêtre Google échoue avant tout appel au serveur. */
+    fun googleFailed(message: String) = _action.update { it.copy(busy = false, error = message, info = null) }
+
+    private suspend fun googleCall(block: suspend () -> GoogleOutcome): GoogleOutcome = try {
+        block()
+    } catch (e: ApiException) {
+        throw when (e.code) {
+            400 -> ApiException(400, listOf(AppText.get(R.string.google_error_profile)))
+            401 -> ApiException(400, listOf(AppText.get(R.string.google_error_refused)))
+            403 -> ApiException(400, listOf(AppText.get(R.string.google_error_password_only)))
+            409 -> ApiException(400, listOf(if (_google.value != null) AppText.get(R.string.google_error_username_taken)
+                else AppText.get(R.string.google_error_linked_elsewhere)))
+            503 -> ApiException(400, listOf(AppText.get(R.string.google_error_server_off)))
+            else -> e
+        }
+    }
+
     fun sendEmailCode() = act {
         api.sendEmailCode()
-        _action.update { it.copy(info = "Code envoyé. Vérifie ta boîte mail (valable 10 minutes).") }
+        _action.update { it.copy(info = AppText.get(R.string.auth_code_sent)) }
     }
 
     fun confirmEmail(code: String) = act {
         api.confirmEmail(code.trim())
         _state.value = SessionState.SignedIn(api.me())
-        _action.update { it.copy(info = "Adresse e-mail confirmée.") }
+        _action.update { it.copy(info = AppText.get(R.string.auth_email_confirmed)) }
     }
 
     /** Toujours 202 (même adresse inconnue) : on passe à la saisie du code sans révéler si le compte existe. */
     fun forgotPassword(email: String, onSent: () -> Unit) = act {
         api.forgotPassword(email.trim())
-        _action.update { it.copy(info = "Si un compte correspond, un code vient d'être envoyé (valable 10 minutes).") }
+        _action.update { it.copy(info = AppText.get(R.string.auth_reset_sent)) }
         onSent()
     }
 
@@ -98,16 +156,17 @@ class AuthViewModel(
         try {
             api.resetPassword(email.trim(), code.trim(), newPassword)
         } catch (e: ApiException) {
-            if (e.code == 401) throw ApiException(400, listOf("Code invalide, expiré ou déjà utilisé."))
-            if (e.code == 400) throw ApiException(400, listOf("Nouveau mot de passe invalide (12 caractères minimum)."))
+            if (e.code == 401) throw ApiException(400, listOf(AppText.get(R.string.auth_reset_bad_code)))
+            if (e.code == 400) throw ApiException(400, listOf(AppText.get(R.string.auth_reset_bad_password)))
             throw e
         }
         onDone()
-        _action.update { it.copy(info = "Mot de passe changé. Connecte-toi avec le nouveau.") }
+        _action.update { it.copy(info = AppText.get(R.string.auth_password_changed)) }
     }
 
     fun logout() = act {
         try {
+            runCatching { beforeLogout() }
             api.logout()
         } catch (_: IOException) {
             // Hors ligne ou session déjà expirée : on efface quand même les jetons locaux.
@@ -137,7 +196,7 @@ class AuthViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as MatchoApplication
-                AuthViewModel(app.api, app.session)
+                AuthViewModel(app.api, app.session) { com.example.mymatchapp.data.push.Push.unregister(app, app.api) }
             }
         }
     }
@@ -145,15 +204,21 @@ class AuthViewModel(
 
 fun Throwable.toUserMessage(): String = when (this) {
     is ApiException -> when (code) {
-        400 -> details.takeIf { it.isNotEmpty() }?.joinToString("\n") ?: "Données invalides."
-        401 -> "Identifiant, mot de passe ou code incorrect."
-        403 -> "Accès refusé."
-        404 -> "Introuvable."
-        409 -> "Ce nom d'utilisateur, cet e-mail ou ce téléphone est déjà utilisé."
-        429 -> "Trop de tentatives. Réessaie dans un moment."
-        503 -> "Service indisponible (l'envoi d'e-mails n'est pas configuré sur le serveur)."
-        else -> details.firstOrNull() ?: "Erreur serveur ($code)."
+        400 -> details.takeIf { it.isNotEmpty() }?.joinToString("\n") ?: AppText.get(R.string.error_invalid)
+        401 -> AppText.get(R.string.error_credentials)
+        403 -> AppText.get(R.string.error_forbidden)
+        404 -> AppText.get(R.string.error_not_found)
+        409 -> if (retrySeconds != null) {
+            val minutes = (retrySeconds.coerceAtMost(86_400L) + 59) / 60
+            val remaining = if (minutes < 60) AppText.get(R.string.error_minutes, minutes) else AppText.get(R.string.error_hours_minutes, minutes / 60, minutes % 60)
+            AppText.get(R.string.error_reblock_wait, remaining)
+        } else AppText.get(R.string.error_conflict)
+        422 -> AppText.get(R.string.error_media_refused)
+        507 -> AppText.get(R.string.error_storage_full)
+        429 -> AppText.get(R.string.error_too_many)
+        503 -> AppText.get(R.string.error_unavailable)
+        else -> details.firstOrNull() ?: AppText.get(R.string.error_server, code)
     }
-    is IOException -> "Serveur injoignable. Vérifie que le backend tourne et ta connexion."
-    else -> "Réponse inattendue du serveur."
+    is IOException -> AppText.get(R.string.error_unreachable)
+    else -> AppText.get(R.string.error_unexpected)
 }

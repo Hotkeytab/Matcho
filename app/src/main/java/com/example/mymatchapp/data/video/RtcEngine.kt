@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
+import org.webrtc.CapturerObserver
+import org.webrtc.VideoFrame
+import org.webrtc.VideoSink
 import org.webrtc.Camera2Enumerator
 import org.webrtc.CameraVideoCapturer
 import org.webrtc.DataChannel
@@ -36,16 +39,26 @@ import kotlin.coroutines.resumeWithException
 
 /** Événements de la PeerConnection courante, à relayer vers la signalisation. */
 sealed interface RtcEvent {
-    data class LocalCandidate(val candidate: IceCandidateDto) : RtcEvent
-    data class State(val state: PeerConnection.PeerConnectionState) : RtcEvent
+    data class LocalCandidate(val room: String, val candidate: IceCandidateDto) : RtcEvent
+    data class State(val room: String, val state: PeerConnection.PeerConnectionState) : RtcEvent
 }
+
+/** Le rendu ne reçoit jamais la piste vidéo distante brute. */
+class RemoteFeed(val room: String) : VideoSink {
+    private var target: VideoSink? = null
+    @Synchronized fun attach(sink: VideoSink) { target = sink }
+    @Synchronized fun detach(sink: VideoSink) { if (target === sink) target = null }
+    @Synchronized override fun onFrame(frame: VideoFrame) { target?.onFrame(frame) }
+}
+
+internal data class RemoteCheck(val room: String, val verdict: Verdict)
 
 /**
  * Média local (caméra + micro, créés une fois pour toute la session vidéo) et une PeerConnection
  * par rencontre. Les candidats distants reçus avant la description distante sont mis en attente.
  * Aucun flux ne passe par le serveur Spring : seuls SDP et candidats transitent par la signalisation.
  */
-class RtcEngine(private val context: Context) {
+class RtcEngine(private val context: Context, private val randomMatch: Boolean) {
     val eglBase: EglBase = EglBase.create()
 
     private val factory: PeerConnectionFactory
@@ -61,13 +74,45 @@ class RtcEngine(private val context: Context) {
     val localVideo: StateFlow<VideoTrack?> = _localVideo.asStateFlow()
     private var localAudio: AudioTrack? = null
 
-    private val _remoteVideo = MutableStateFlow<VideoTrack?>(null)
-    val remoteVideo: StateFlow<VideoTrack?> = _remoteVideo.asStateFlow()
+    private val _remoteVideo = MutableStateFlow<RemoteFeed?>(null)
+    val remoteVideo = _remoteVideo.asStateFlow()
+    private val safety = if (randomMatch) FrameSafety(context.applicationContext) else null
+    private val localStatus = MutableStateFlow(Verdict.Checking)
+    internal val localCheck = localStatus.asStateFlow()
+    private val remoteStatus = MutableStateFlow<RemoteCheck?>(null)
+    internal val remoteCheck = remoteStatus.asStateFlow()
+    @Volatile private var localFilter: FrameSafety.Filter? = null
+    private var remoteFilter: FrameSafety.Filter? = null
+    @Volatile private var remoteAudio: AudioTrack? = null
+    @Volatile private var allowed = !randomMatch
+    private var micWanted = true
+
+    internal fun pauseChecks() {
+        localFilter?.stop()
+        localFilter = null
+        localStatus.value = Verdict.Checking
+    }
+
+    internal fun checkCamera() {
+        val source = videoSource ?: return
+        pauseChecks()
+        localFilter = safety?.Filter(true, VideoSink { source.capturerObserver.onFrameCaptured(it) }) {
+            localStatus.value = it
+        }
+    }
+
+    fun allowSound(value: Boolean) {
+        allowed = value
+        remoteAudio?.setEnabled(value)
+        localAudio?.setEnabled(value && micWanted)
+    }
 
     private val _events = MutableSharedFlow<RtcEvent>(extraBufferCapacity = 64)
     val events: SharedFlow<RtcEvent> = _events.asSharedFlow()
 
     private var peer: PeerConnection? = null
+    @Volatile internal var qualityMonitor: QualityMonitor? = null
+        private set
     private val pendingRemote = mutableListOf<IceCandidate>()
     private var remoteDescriptionSet = false
 
@@ -92,9 +137,34 @@ class RtcEngine(private val context: Context) {
 
     // --- Média local ----------------------------------------------------------------------------
 
-    /** Démarre caméra frontale + micro. Nécessite les permissions CAMERA et RECORD_AUDIO. */
-    fun startLocalMedia() {
+    /**
+     * Démarre le micro et, si [camera], la caméra frontale. Appel vocal ([camera] faux) : la piste vidéo
+     * existe déjà (pas de renégociation pour passer en vidéo) mais aucune caméra n'est ouverte et seule
+     * la permission RECORD_AUDIO est nécessaire. Son sur le haut-parleur en vidéo, sur l'écouteur en vocal.
+     */
+    fun startLocalMedia(camera: Boolean = true) {
         if (_localVideo.value != null) return
+        val source = factory.createVideoSource(false)
+        videoSource = source
+        if (camera) startCapture()
+        _localVideo.value = factory.createVideoTrack("matcho-video", source).also { it.setEnabled(camera) }
+
+        audioSource = factory.createAudioSource(MediaConstraints())
+        localAudio = factory.createAudioTrack("matcho-audio", audioSource)
+        localAudio?.setEnabled(allowed)
+
+        previousAudioMode = audioManager.mode
+        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+        setSpeaker(camera)
+    }
+
+    /** Vrai une fois la caméra ouverte (toujours en vidéo ; en vocal, après « Activer la caméra »). */
+    val cameraStarted: Boolean get() = capturer != null
+
+    /** Ouvre la caméra frontale (permission CAMERA nécessaire). À appeler sur le fil principal. */
+    fun startCapture() {
+        if (capturer != null) return
+        val source = videoSource ?: error("Média local non démarré")
         val enumerator = Camera2Enumerator(context)
         val name = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
             ?: enumerator.deviceNames.firstOrNull()
@@ -102,28 +172,35 @@ class RtcEngine(private val context: Context) {
         frontCamera = enumerator.isFrontFacing(name)
         val cam = enumerator.createCapturer(name, null)
         val helper = SurfaceTextureHelper.create("MatchoCapture", eglBase.eglBaseContext)
-        val source = factory.createVideoSource(false)
-        cam.initialize(helper, context, source.capturerObserver)
+        checkCamera()
+        val observer = source.capturerObserver
+        cam.initialize(helper, context, if (!randomMatch) observer else object : CapturerObserver {
+            override fun onCapturerStarted(success: Boolean) = observer.onCapturerStarted(success)
+            override fun onCapturerStopped() = observer.onCapturerStopped()
+            override fun onFrameCaptured(frame: VideoFrame) {
+                localFilter?.onFrame(frame)
+            }
+        })
         cam.startCapture(1280, 720, 30)
         capturer = cam
         textureHelper = helper
-        videoSource = source
-        _localVideo.value = factory.createVideoTrack("matcho-video", source)
+    }
 
-        audioSource = factory.createAudioSource(MediaConstraints())
-        localAudio = factory.createAudioTrack("matcho-audio", audioSource)
-
-        previousAudioMode = audioManager.mode
-        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+    /** Haut-parleur (vrai) ou écouteur du téléphone (faux). */
+    fun setSpeaker(on: Boolean) {
         @Suppress("DEPRECATION")
-        audioManager.isSpeakerphoneOn = true
+        audioManager.isSpeakerphoneOn = on
     }
 
     fun setMicrophoneEnabled(enabled: Boolean) {
-        localAudio?.setEnabled(enabled)
+        micWanted = enabled
+        localAudio?.setEnabled(enabled && allowed)
     }
 
     fun setCameraEnabled(enabled: Boolean) {
+        if (randomMatch) {
+            if (enabled) checkCamera() else pauseChecks()
+        }
         _localVideo.value?.setEnabled(enabled)
     }
 
@@ -141,7 +218,7 @@ class RtcEngine(private val context: Context) {
     // --- Connexion par rencontre -------------------------------------------------------------
 
     /** Crée la PeerConnection d'une nouvelle rencontre (ferme la précédente). */
-    fun openPeer(iceServers: List<IceServerDto>) {
+    fun openPeer(room: String, iceServers: List<IceServerDto>) {
         closePeer()
         val servers = iceServers.map { s ->
             PeerConnection.IceServer.builder(s.urls)
@@ -155,8 +232,13 @@ class RtcEngine(private val context: Context) {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
         }
-        val connection = factory.createPeerConnection(config, observer) ?: error("PeerConnection indisponible")
-        _localVideo.value?.let { connection.addTrack(it, listOf("matcho")) }
+        val feed = RemoteFeed(room)
+        _remoteVideo.value = feed
+        val filter = safety?.Filter(false, feed) { remoteStatus.value = RemoteCheck(room, it) }
+        remoteFilter = filter
+        val connection = factory.createPeerConnection(config, observer(feed, filter ?: feed)) ?: error("PeerConnection indisponible")
+        val sender = _localVideo.value?.let { connection.addTrack(it, listOf("matcho")) }
+        qualityMonitor = sender?.let { QualityMonitor(connection, it) }
         localAudio?.let { connection.addTrack(it, listOf("matcho")) }
         peer = connection
     }
@@ -212,6 +294,13 @@ class RtcEngine(private val context: Context) {
             remoteDescriptionSet = false
         }
         _remoteVideo.value = null
+        remoteFilter?.stop()
+        remoteFilter = null
+        remoteStatus.value = null
+        remoteAudio = null
+        if (randomMatch) allowSound(false)
+        qualityMonitor?.close()
+        qualityMonitor = null
         peer?.dispose()
         peer = null
     }
@@ -219,6 +308,8 @@ class RtcEngine(private val context: Context) {
     /** Libère tout (fin de session vidéo). */
     fun release() {
         closePeer()
+        pauseChecks()
+        safety?.close()
         runCatching { capturer?.stopCapture() }
         capturer?.dispose()
         capturer = null
@@ -236,17 +327,24 @@ class RtcEngine(private val context: Context) {
         audioManager.isSpeakerphoneOn = false
     }
 
-    private val observer = object : PeerConnection.Observer {
+    private fun observer(feed: RemoteFeed, input: VideoSink) = object : PeerConnection.Observer {
         override fun onIceCandidate(candidate: IceCandidate) {
-            _events.tryEmit(RtcEvent.LocalCandidate(IceCandidateDto(candidate.sdpMid, candidate.sdpMLineIndex, candidate.sdp)))
+            _events.tryEmit(RtcEvent.LocalCandidate(feed.room, IceCandidateDto(candidate.sdpMid, candidate.sdpMLineIndex, candidate.sdp)))
         }
 
         override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
-            _events.tryEmit(RtcEvent.State(newState))
+            _events.tryEmit(RtcEvent.State(feed.room, newState))
         }
 
         override fun onTrack(transceiver: RtpTransceiver) {
-            (transceiver.receiver.track() as? VideoTrack)?.let { _remoteVideo.value = it }
+            if (_remoteVideo.value !== feed) return
+            when (val track = transceiver.receiver.track()) {
+                is VideoTrack -> track.addSink(input)
+                is AudioTrack -> {
+                    remoteAudio = track
+                    track.setEnabled(allowed)
+                }
+            }
         }
 
         override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
@@ -272,7 +370,7 @@ private open class NoopSdp : SdpObserver {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private suspend fun PeerConnection.awaitCreate(offer: Boolean): SessionDescription =
+internal suspend fun PeerConnection.awaitCreate(offer: Boolean): SessionDescription =
     suspendCancellableCoroutine { cont ->
         val obs = object : NoopSdp() {
             override fun onCreateSuccess(sdp: SessionDescription) = cont.resume(sdp)
@@ -285,14 +383,14 @@ private suspend fun PeerConnection.awaitCreate(offer: Boolean): SessionDescripti
         if (offer) createOffer(obs, constraints) else createAnswer(obs, constraints)
     }
 
-private suspend fun PeerConnection.awaitSetLocal(sdp: SessionDescription) = suspendCancellableCoroutine { cont ->
+internal suspend fun PeerConnection.awaitSetLocal(sdp: SessionDescription) = suspendCancellableCoroutine { cont ->
     setLocalDescription(object : NoopSdp() {
         override fun onSetSuccess() = cont.resume(Unit)
         override fun onSetFailure(error: String?) = cont.resumeWithException(IllegalStateException(error))
     }, sdp)
 }
 
-private suspend fun PeerConnection.awaitSetRemote(sdp: SessionDescription) = suspendCancellableCoroutine { cont ->
+internal suspend fun PeerConnection.awaitSetRemote(sdp: SessionDescription) = suspendCancellableCoroutine { cont ->
     setRemoteDescription(object : NoopSdp() {
         override fun onSetSuccess() = cont.resume(Unit)
         override fun onSetFailure(error: String?) = cont.resumeWithException(IllegalStateException(error))

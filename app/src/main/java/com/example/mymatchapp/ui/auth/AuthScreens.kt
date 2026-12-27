@@ -1,5 +1,8 @@
 package com.example.mymatchapp.ui.auth
 
+import com.example.mymatchapp.ui.i18n.LanguagePicker
+import com.example.mymatchapp.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -49,7 +52,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.mymatchapp.data.api.GoogleSignup
 import com.example.mymatchapp.data.api.RegisterRequest
+import com.example.mymatchapp.data.auth.GoogleSignIn
 import com.example.mymatchapp.ui.components.AuroraBackground
 import com.example.mymatchapp.ui.components.GlassCard
 import com.example.mymatchapp.ui.components.GradientButton
@@ -90,14 +95,26 @@ fun AuthFlow(
     modifier: Modifier = Modifier,
     onForgot: (email: String, onSent: () -> Unit) -> Unit = { _, _ -> },
     onReset: (email: String, code: String, password: String, onDone: () -> Unit) -> Unit = { _, _, _, _ -> },
+    /** Nouveau membre Google en cours d'inscription, sinon null. */
+    google: GooglePending? = null,
+    onGoogleToken: (String) -> Unit = {},
+    onGoogleError: (String) -> Unit = {},
+    onGoogleSignup: (GoogleSignup) -> Unit = {},
+    onGoogleCancel: () -> Unit = {},
+    /** Déjà connecté au moins une fois sur ce téléphone : « Content de te revoir ». */
+    returning: Boolean = true,
 ) {
     var screen by rememberSaveable { mutableStateOf(AuthScreen.Login) }
+    // Dernier profil Google demandé, gardé pendant l'animation de sortie.
+    var lastGoogle by remember { mutableStateOf(google) }
+    if (google != null) lastGoogle = google
+    val (launchGoogle, googleOpening) = rememberGoogleLauncher(onGoogleToken, onGoogleError)
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
     SharedTransitionLayout(modifier.fillMaxSize()) {
         AnimatedContent(
-            targetState = screen,
+            targetState = if (google != null) AuthScreen.Google else screen,
             transitionSpec = {
                 (fadeIn(effects) + scaleIn(spatial, initialScale = 0.92f)) togetherWith
                     (fadeOut(effects) + scaleOut(spatial, targetScale = 1.04f))
@@ -106,6 +123,14 @@ fun AuthFlow(
         ) { current ->
             CompositionLocalProvider(LocalSharedScopes provides SharedScopes(this@SharedTransitionLayout, this)) {
                 when (current) {
+                    AuthScreen.Google -> lastGoogle?.let { pending ->
+                        GoogleProfileScreen(
+                            needed = pending.needed,
+                            action = action,
+                            onCreate = onGoogleSignup,
+                            onCancel = onGoogleCancel,
+                        )
+                    }
                     AuthScreen.Register -> RegisterWizard(
                         action = action,
                         onRegister = onRegister,
@@ -122,6 +147,9 @@ fun AuthFlow(
                         onLogin = onLogin,
                         onGoToRegister = { screen = AuthScreen.Register; onClearMessages() },
                         onForgot = { screen = AuthScreen.Forgot; onClearMessages() },
+                        onGoogle = if (GoogleSignIn.available) launchGoogle else null,
+                        googleOpening = googleOpening,
+                        returning = returning,
                     )
                 }
             }
@@ -138,6 +166,10 @@ fun LoginScreen(
     onGoToRegister: () -> Unit,
     modifier: Modifier = Modifier,
     onForgot: () -> Unit = {},
+    /** Null tant que Google n'est pas configuré : le bouton est alors masqué. */
+    onGoogle: (() -> Unit)? = null,
+    googleOpening: Boolean = false,
+    returning: Boolean = true,
 ) {
     val username = rememberTextFieldState()
     // Mot de passe : remember (pas rememberSaveable) pour ne jamais l'écrire dans l'état sauvegardé.
@@ -146,10 +178,12 @@ fun LoginScreen(
     val submit = { if (canSubmit) onLogin(username.text.toString(), password.text.toString()) }
 
     AuthColumn(modifier) {
+        // Langue en haut, côté fin de ligne (à gauche en arabe) : visible dès l'ouverture.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { LanguagePicker() }
         MatchoMark(Modifier.sharedBrand("mark").staggeredEnter(0))
         MatchoWordmark(Modifier.sharedBrand("wordmark").staggeredEnter(1))
         Text(
-            "Une rencontre vidéo, en un swipe.",
+            stringResource(R.string.login_tagline),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -157,34 +191,39 @@ fun LoginScreen(
         )
         Spacer(Modifier.height(8.dp))
         GlassCard(Modifier.fillMaxWidth().staggeredEnter(3)) {
-            Text("Content de te revoir", style = MaterialTheme.typography.headlineSmall)
-            MatchoTextField(username, "Nom d'utilisateur", leadingIcon = Icons.Rounded.Person)
+            Text(if (returning) stringResource(R.string.login_title_returning) else stringResource(R.string.login_title_new), style = MaterialTheme.typography.headlineSmall)
+            if (onGoogle != null) {
+                // Premier choix : Google (connexion ou création de compte en un geste).
+                GoogleButton(onGoogle, enabled = !action.busy, loading = googleOpening, modifier = Modifier.fillMaxWidth())
+                OrDivider()
+            }
+            MatchoTextField(username, stringResource(R.string.login_username), leadingIcon = Icons.Rounded.Person)
             MatchoPasswordField(
-                password, "Mot de passe",
+                password, stringResource(R.string.login_password),
                 leadingIcon = Icons.Rounded.Lock,
                 imeAction = ImeAction.Go,
                 onImeAction = submit,
             )
             MessageBanner(action.error, action.info)
             GradientButton(
-                text = "Se connecter",
+                text = stringResource(R.string.login_submit),
                 onClick = submit,
                 enabled = canSubmit,
                 loading = action.busy,
                 modifier = Modifier.fillMaxWidth(),
             )
             TextButton(onClick = onForgot, enabled = !action.busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Mot de passe oublié ?")
+                Text(stringResource(R.string.login_forgot))
             }
         }
         TextButton(onClick = onGoToRegister, enabled = !action.busy, modifier = Modifier.staggeredEnter(4)) {
-            Text("Nouveau sur Matcho ? ", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Créer un compte", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.login_new_here), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.login_create_account), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
 
-private enum class AuthScreen { Login, Register, Forgot }
+private enum class AuthScreen { Login, Register, Forgot, Google }
 
 // --- Mot de passe oublié ------------------------------------------------------------------------
 
@@ -211,15 +250,15 @@ fun ForgotPasswordScreen(
     AuthColumn(modifier) {
         SmallBrandHeader(Modifier.staggeredEnter(0))
         GlassCard(Modifier.fillMaxWidth().staggeredEnter(1)) {
-            Text("Mot de passe oublié", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.forgot_title), style = MaterialTheme.typography.headlineSmall)
             Text(
-                if (!codeSent) "Indique l'adresse e-mail de ton compte : nous y envoyons un code valable 10 minutes."
-                else "Colle le code reçu par e-mail et choisis un nouveau mot de passe.",
+                if (!codeSent) stringResource(R.string.forgot_intro_email)
+                else stringResource(R.string.forgot_intro_code),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             MatchoTextField(
-                email, "Adresse e-mail",
+                email, stringResource(R.string.forgot_email),
                 leadingIcon = Icons.Rounded.Email,
                 keyboardType = KeyboardType.Email,
                 imeAction = if (codeSent) ImeAction.Next else ImeAction.Send,
@@ -228,26 +267,26 @@ fun ForgotPasswordScreen(
             )
             AnimatedVisibility(codeSent) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MatchoTextField(code, "Code reçu par e-mail", leadingIcon = Icons.Rounded.Key)
+                    MatchoTextField(code, stringResource(R.string.forgot_code), leadingIcon = Icons.Rounded.Key)
                     MatchoPasswordField(
-                        password, "Nouveau mot de passe",
+                        password, stringResource(R.string.forgot_new_password),
                         leadingIcon = Icons.Rounded.Lock,
                         imeAction = ImeAction.Next,
                         isError = password.text.isNotEmpty() && !passwordValid,
-                        supportingText = "12 caractères minimum",
+                        supportingText = stringResource(R.string.register_password_min),
                     )
                     MatchoPasswordField(
-                        repeat, "Confirmer le mot de passe",
+                        repeat, stringResource(R.string.forgot_confirm_password),
                         leadingIcon = Icons.Rounded.Lock,
                         isError = repeat.text.isNotEmpty() && !matches,
-                        supportingText = if (repeat.text.isNotEmpty() && !matches) "Les mots de passe diffèrent" else null,
+                        supportingText = if (repeat.text.isNotEmpty() && !matches) stringResource(R.string.forgot_passwords_differ) else null,
                     )
                 }
             }
             MessageBanner(action.error, action.info)
             if (!codeSent) {
                 GradientButton(
-                    text = "Recevoir un code",
+                    text = stringResource(R.string.forgot_send_code),
                     onClick = { onForgot(email.text.toString()) { codeSent = true } },
                     enabled = emailValid && !action.busy,
                     loading = action.busy,
@@ -255,7 +294,7 @@ fun ForgotPasswordScreen(
                 )
             } else {
                 GradientButton(
-                    text = "Changer le mot de passe",
+                    text = stringResource(R.string.forgot_change_password),
                     onClick = { onReset(email.text.toString(), code.text.toString(), password.text.toString()) },
                     enabled = code.text.isNotBlank() && passwordValid && matches && !action.busy,
                     loading = action.busy,
@@ -265,11 +304,11 @@ fun ForgotPasswordScreen(
                     onClick = { onForgot(email.text.toString()) {} },
                     enabled = !action.busy,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) { Text("Renvoyer un code") }
+                ) { Text(stringResource(R.string.forgot_resend)) }
             }
         }
         TextButton(onClick = onExit, enabled = !action.busy, modifier = Modifier.staggeredEnter(2)) {
-            Text("Retour à la connexion")
+            Text(stringResource(R.string.forgot_back_to_login))
         }
     }
 }

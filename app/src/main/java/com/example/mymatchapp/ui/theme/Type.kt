@@ -1,33 +1,34 @@
 package com.example.mymatchapp.ui.theme
 
+import android.os.Build
+import androidx.annotation.FontRes
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.googlefonts.Font
-import androidx.compose.ui.text.googlefonts.GoogleFont
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.mymatchapp.R
 
-/**
- * Polices Google Fonts téléchargeables (fournies par les services Google Play, mises en cache par
- * le système, aucun fichier dans l'APK). En cas d'indisponibilité, Compose retombe sur la police système.
- */
-private val provider = GoogleFont.Provider(
-    providerAuthority = "com.google.android.gms.fonts",
-    providerPackage = "com.google.android.gms",
-    certificates = R.array.com_google_android_gms_fonts_certs,
-)
-
-private fun family(name: String, vararg weights: FontWeight) =
-    FontFamily(weights.map { Font(googleFont = GoogleFont(name), fontProvider = provider, weight = it) })
+/** Polices variables embarquées. Android 7 utilise sa propre police sans réseau. */
+private fun family(@FontRes resource: Int, vararg weights: FontWeight): FontFamily {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return FontFamily.SansSerif
+    return FontFamily(weights.map { weight ->
+        Font(
+            resId = resource,
+            weight = weight,
+            variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+        )
+    })
+}
 
 /** Titres : grotesque expressive, caractère fort et jeune. */
-val DisplayFamily = family("Bricolage Grotesque", FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold)
+val DisplayFamily = family(R.font.bricolage_grotesque, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold)
 
 /** Texte courant : géométrique, très lisible sur la vidéo. */
-val BodyFamily = family("Plus Jakarta Sans", FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
+val BodyFamily = family(R.font.plus_jakarta_sans, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
 
 private val base = Typography()
 

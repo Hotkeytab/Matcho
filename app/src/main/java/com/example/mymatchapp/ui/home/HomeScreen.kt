@@ -1,5 +1,7 @@
 package com.example.mymatchapp.ui.home
 
+import com.example.mymatchapp.ui.theme.coinContainer
+import com.example.mymatchapp.ui.theme.coin
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -88,61 +91,46 @@ import com.example.mymatchapp.ui.components.MemberAvatar
 import com.example.mymatchapp.ui.components.MatchoWordmark
 import com.example.mymatchapp.ui.components.MessageBanner
 import com.example.mymatchapp.ui.components.staggeredEnter
-import com.example.mymatchapp.ui.theme.MatchoAmber
+import com.example.mymatchapp.ui.theme.MatchoApricot
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.foundation.layout.offset
 import com.example.mymatchapp.ui.theme.MatchoGradients
-import com.example.mymatchapp.ui.theme.MatchoPink
+import com.example.mymatchapp.ui.theme.lettering
+import com.example.mymatchapp.ui.theme.MatchoRaspberryDeep
 import com.example.mymatchapp.ui.theme.MyMatchappTheme
 import androidx.compose.material.icons.rounded.Cake
 import com.example.mymatchapp.ui.theme.SuccessGreen
+import androidx.compose.ui.res.stringResource
+import com.example.mymatchapp.R
 
+/**
+ * En-tête des onglets (Matching) : salutation, solde, notifications et, tant que le compte n'est pas
+ * prêt, la liste des étapes (e-mail, 18 ans, selfie). La rencontre vidéo aléatoire et son accueil
+ * sont mis de côté sur la branche `rencontre-video-v1`.
+ */
 @Composable
-fun HomeScreen(
+fun HomeHeader(
     me: Me,
     action: ActionState,
     onSendCode: () -> Unit,
     onConfirmCode: (String) -> Unit,
     onRefresh: () -> Unit,
-    onStartVideo: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onSelfie: () -> Unit,
     modifier: Modifier = Modifier,
     unreadNotices: Long = 0,
     balance: Int? = null,
     onOpenAccount: () -> Unit = {},
 ) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            TopBar(me, balance ?: me.coins, unreadNotices, onOpenNotifications, Modifier.staggeredEnter(0))
-            Spacer(Modifier.size(8.dp))
-            LaunchOrb(enabled = me.videoAllowed, onClick = onStartVideo, modifier = Modifier.staggeredEnter(1))
-            Text(
-                if (me.videoAllowed) "Touche pour rencontrer quelqu'un" else "Débloque la vidéo pour commencer",
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.staggeredEnter(2),
-            )
-            Text(
-                "Swipe pour passer à la personne suivante. Un like réciproque, et c'est un match.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.staggeredEnter(3),
-            )
-            MessageBanner(action.error, action.info)
-            AnimatedVisibility(
-                visible = !me.videoAllowed,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-                modifier = Modifier.staggeredEnter(4),
-            ) {
-                UnlockCard(me, action, onSendCode, onConfirmCode, onRefresh, onOpenAccount)
+    val ready = me.emailVerified && (me.age ?: 0) >= 18 && me.selfiePassed
+    Column(modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TopBar(me, balance ?: me.coins, unreadNotices, onOpenNotifications, Modifier.staggeredEnter(0))
+        MessageBanner(action.error, action.info)
+        AnimatedVisibility(!ready, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            Box(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                UnlockCard(me, action, onSendCode, onConfirmCode, onRefresh, onOpenAccount, onSelfie)
             }
         }
     }
@@ -156,21 +144,21 @@ private fun TopBar(me: Me, coins: Int, unreadNotices: Long, onOpenNotifications:
         MemberAvatar(me.username, me.photoUrl, 48.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Salut ${me.username} ${me.country?.let(::flag).orEmpty()}", style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            Text(stringResource(R.string.home_hello, me.username, me.country?.let(::flag).orEmpty()), style = MaterialTheme.typography.titleLarge, maxLines = 1)
             MatchoWordmark(style = MaterialTheme.typography.labelLarge)
         }
-        Surface(shape = CircleShape, color = MatchoAmber.copy(alpha = 0.16f)) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.coinContainer) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Toll, contentDescription = null, tint = MatchoAmber, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Toll, contentDescription = null, tint = MaterialTheme.colorScheme.coin, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("$coins", style = MaterialTheme.typography.labelLarge, color = MatchoAmber)
+                Text("$coins", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.coin)
             }
         }
         IconButton(onClick = onOpenNotifications) {
             BadgedBox(badge = {
                 if (unreadNotices > 0) Badge { Text(if (unreadNotices > 99) "99+" else unreadNotices.toString()) }
             }) {
-                Icon(Icons.Rounded.Notifications, contentDescription = "Notifications")
+                Icon(Icons.Rounded.Notifications, contentDescription = stringResource(R.string.notifications_title))
             }
         }
     }
@@ -190,76 +178,8 @@ fun Avatar(name: String, size: Dp, modifier: Modifier = Modifier) {
     ) {
         Text(
             name.take(1).uppercase(),
-            style = MaterialTheme.typography.titleLarge.copy(brush = MatchoGradients.brand()),
+            style = MaterialTheme.typography.titleLarge.copy(brush = MaterialTheme.colorScheme.lettering),
         )
-    }
-}
-
-// --- Orbe de lancement ------------------------------------------------------------------------
-
-/**
- * Gros bouton circulaire : forme « cookie » Material Expressive en rotation, ondes qui se propagent,
- * ressort à l'appui et retour haptique. Version verrouillée grisée si la vidéo n'est pas autorisée.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun LaunchOrb(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "orb")
-    val wave = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2_400, easing = LinearEasing)), label = "wave")
-    val rotation = transition.animateFloat(0f, 360f, infiniteRepeatable(tween(14_000, easing = LinearEasing)), label = "spin")
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        if (pressed) 0.9f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "orbPress",
-    )
-    val haptics = LocalHapticFeedback.current
-    val shape = MaterialShapes.Cookie12Sided.toShape()
-    val muted = MaterialTheme.colorScheme.surfaceContainerHighest
-
-    Box(modifier.size(280.dp), contentAlignment = Alignment.Center) {
-        if (enabled) {
-            // Trois ondes décalées, dessinées en phase de dessin uniquement (pas de recomposition).
-            Canvas(Modifier.fillMaxSize()) {
-                repeat(3) { i ->
-                    val p = (wave.value + i / 3f) % 1f
-                    drawCircle(
-                        color = MatchoPink.copy(alpha = (1f - p) * 0.45f),
-                        radius = size.minDimension / 2f * (0.55f + 0.45f * p),
-                        style = Stroke(width = 3.dp.toPx()),
-                    )
-                }
-            }
-        }
-        Box(
-            Modifier
-                .size(190.dp)
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clickable(interaction, indication = null, enabled = enabled, role = Role.Button) {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onClick()
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { rotationZ = if (enabled) rotation.value else 0f }
-                    .clip(shape)
-                    .background(if (enabled) MatchoGradients.brand() else Brush.linearGradient(listOf(muted, muted)))
-            )
-            AnimatedContent(
-                targetState = enabled,
-                transitionSpec = { scaleIn() + fadeIn() togetherWith scaleOut() + fadeOut() },
-                label = "orbIcon",
-            ) { on ->
-                Icon(
-                    if (on) Icons.Rounded.Videocam else Icons.Rounded.Lock,
-                    contentDescription = if (on) "Lancer une rencontre vidéo" else "Vidéo verrouillée",
-                    tint = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(72.dp),
-                )
-            }
-        }
     }
 }
 
@@ -273,31 +193,34 @@ private fun UnlockCard(
     onConfirmCode: (String) -> Unit,
     onRefresh: () -> Unit,
     onOpenAccount: () -> Unit,
+    onSelfie: () -> Unit,
 ) {
     val code = rememberTextFieldState()
     val adult = (me.age ?: 0) >= 18
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Débloque la vidéo", style = MaterialTheme.typography.titleLarge)
-        CheckRow(done = me.emailVerified, label = "Adresse e-mail confirmée")
+        Text(stringResource(R.string.home_activate), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.home_activate_body), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        CheckRow(done = me.emailVerified, label = stringResource(R.string.home_email_confirmed))
         AnimatedVisibility(!me.emailVerified, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Nous envoyons un code à ${me.email ?: "ton adresse"}. Il est valable 10 minutes.",
+                    stringResource(R.string.home_code_sent_to, me.email ?: stringResource(R.string.home_your_address)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FilledTonalButton(onClick = onSendCode, enabled = !action.busy) {
                     Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Envoyer le code")
+                    Text(stringResource(R.string.home_send_code))
                 }
                 MatchoTextField(
-                    code, "Code reçu par e-mail", leadingIcon = Icons.Rounded.Key, imeAction = ImeAction.Done,
-                    supportingText = "Copie le code depuis l'e-mail puis colle-le ici.",
+                    code, stringResource(R.string.home_code_label), leadingIcon = Icons.Rounded.Key, imeAction = ImeAction.Done,
+                    supportingText = stringResource(R.string.home_code_hint),
                     onImeAction = { if (code.text.isNotBlank()) onConfirmCode(code.text.toString().trim()) },
                 )
                 GradientButton(
-                    text = "Confirmer mon adresse",
+                    text = stringResource(R.string.home_confirm_address),
                     icon = Icons.Rounded.MarkEmailRead,
                     onClick = { onConfirmCode(code.text.toString().trim()) },
                     enabled = code.text.isNotBlank(),
@@ -308,19 +231,26 @@ private fun UnlockCard(
         }
         CheckRow(
             done = adult,
-            label = if (adult) "18 ans déclarés" else "18 ans requis (date de naissance déclarée)",
+            label = stringResource(if (adult) R.string.home_adult_declared else R.string.home_adult_required),
         )
         if (me.dateOfBirth == null) {
             FilledTonalButton(onClick = onOpenAccount) {
                 Icon(Icons.Rounded.Cake, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Déclarer ma date de naissance")
+                Text(stringResource(R.string.home_declare_birth))
+            }
+        }
+        CheckRow(done = me.selfiePassed,
+            label = stringResource(if (me.selfiePassed) R.string.home_selfie_verified else R.string.home_selfie_required))
+        if (!me.selfiePassed) {
+            FilledTonalButton(onClick = onSelfie) {
+                Text(stringResource(if (me.photoUrl.isNullOrBlank()) R.string.home_add_profile_photo else R.string.profile_start_selfie))
             }
         }
         TextButton(onClick = onRefresh, enabled = !action.busy, modifier = Modifier.align(Alignment.End)) {
             Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Actualiser mon statut")
+            Text(stringResource(R.string.home_refresh_status))
         }
     }
 }
@@ -345,29 +275,16 @@ private fun CheckRow(done: Boolean, label: String) {
     }
 }
 
-@Preview(showSystemUi = true)
+@Preview(showBackground = true)
 @Composable
-private fun HomeLockedPreview() {
+private fun HomeHeaderPreview() {
     MyMatchappTheme(darkTheme = true) {
         Box {
             AuroraBackground()
-            HomeScreen(
+            HomeHeader(
                 me = Me(id = 1, username = "maher", email = "maher@example.org", age = 25, coins = 40, country = "TN"),
-                action = ActionState(), onSendCode = {}, onConfirmCode = {}, onRefresh = {}, onStartVideo = {}, onOpenNotifications = {}, unreadNotices = 3,
-            )
-        }
-    }
-}
-
-@Preview(showSystemUi = true)
-@Composable
-private fun HomeReadyPreview() {
-    MyMatchappTheme(darkTheme = true) {
-        Box {
-            AuroraBackground()
-            HomeScreen(
-                me = Me(id = 1, username = "maher", emailVerified = true, age = 25, coins = 40, videoAllowed = true),
-                action = ActionState(), onSendCode = {}, onConfirmCode = {}, onRefresh = {}, onStartVideo = {}, onOpenNotifications = {}, unreadNotices = 3,
+                action = ActionState(), onSendCode = {}, onConfirmCode = {}, onRefresh = {}, onOpenNotifications = {},
+                onSelfie = {}, unreadNotices = 3,
             )
         }
     }

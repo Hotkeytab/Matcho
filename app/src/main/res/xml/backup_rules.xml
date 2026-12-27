@@ -2,4 +2,5 @@
 <!-- Les jetons de session (chiffrés par une clé Keystore propre à l'appareil) ne sont jamais sauvegardés. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="matcho_session.xml" />
+    <exclude domain="sharedpref" path="matcho_alerts.xml" />
 </full-backup-content>

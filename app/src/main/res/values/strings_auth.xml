@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Langue, connexion, inscription, Google, mot de passe oublié et erreurs communes (français, langue par défaut). -->
+<resources>
+    <!-- Langue -->
+    <string name="language_title">Langue</string>
+    <string name="language_french" translatable="false">Français</string>
+    <string name="language_arabic" translatable="false">العربية</string>
+    <string name="language_english" translatable="false">English</string>
+
+    <!-- Communs -->
+    <string name="action_cancel">Annuler</string>
+    <string name="action_confirm">Valider</string>
+    <string name="action_back">Retour</string>
+    <string name="action_continue">Continuer</string>
+    <string name="action_retry">Réessayer</string>
+    <string name="action_search">Rechercher</string>
+    <string name="action_logout">Se déconnecter</string>
+
+    <!-- Connexion -->
+    <string name="login_tagline">Une belle rencontre, en un swipe.</string>
+    <string name="login_title_returning">Content de te revoir</string>
+    <string name="login_title_new">Bienvenue sur Winek</string>
+    <string name="login_username">Nom d\'utilisateur</string>
+    <string name="login_password">Mot de passe</string>
+    <string name="login_submit">Se connecter</string>
+    <string name="login_forgot">Mot de passe oublié ?</string>
+    <string name="login_new_here">Nouveau sur Winek ?\u0020</string>
+    <string name="login_create_account">Créer un compte</string>
+    <string name="password_hide">Masquer le mot de passe</string>
+    <string name="password_show">Afficher le mot de passe</string>
+    <string name="login_or">ou</string>
+    <string name="login_google">Continuer avec Google</string>
+    <string name="offline_title">Connexion perdue</string>
+
+    <!-- Mot de passe oublié -->
+    <string name="forgot_title">Mot de passe oublié</string>
+    <string name="forgot_intro_email">Indique l\'adresse e-mail de ton compte : nous y envoyons un code valable 10 minutes.</string>
+    <string name="forgot_intro_code">Colle le code reçu par e-mail et choisis un nouveau mot de passe.</string>
+    <string name="forgot_email">Adresse e-mail</string>
+    <string name="forgot_code">Code reçu par e-mail</string>
+    <string name="forgot_new_password">Nouveau mot de passe</string>
+    <string name="forgot_confirm_password">Confirmer le mot de passe</string>
+    <string name="forgot_passwords_differ">Les mots de passe diffèrent</string>
+    <string name="forgot_send_code">Recevoir un code</string>
+    <string name="forgot_change_password">Changer le mot de passe</string>
+    <string name="forgot_resend">Renvoyer un code</string>
+    <string name="forgot_back_to_login">Retour à la connexion</string>
+
+    <!-- Inscription -->
+    <string name="register_step_account">Ton compte</string>
+    <string name="register_step_account_hint">Ton pseudo est la seule chose que les autres verront.</string>
+    <string name="register_step_identity">Qui es-tu ?</string>
+    <string name="register_step_identity_hint">Ton nom reste privé, jamais affiché aux membres.</string>
+    <string name="register_step_details">Derniers détails</string>
+    <string name="register_step_details_hint">La vidéo est réservée aux 18 ans et plus.</string>
+    <string name="register_step_count">%1$d/%2$d</string>
+    <string name="register_create">Créer mon compte</string>
+    <string name="register_have_account">J\'ai déjà un compte</string>
+    <string name="register_username">Pseudo</string>
+    <string name="register_username_rule">3 à 48 caractères : lettres, chiffres, _ . -</string>
+    <string name="register_username_visible">Seule chose que les autres verront.</string>
+    <string name="register_email">E-mail</string>
+    <string name="register_email_invalid">Adresse e-mail invalide</string>
+    <string name="register_password_max">72 octets maximum</string>
+    <string name="register_password_min">12 caractères minimum</string>
+    <string name="register_strength_short">Trop court</string>
+    <string name="register_strength_fair">Correct</string>
+    <string name="register_strength_good">Solide</string>
+    <string name="register_strength_great">Excellent</string>
+    <string name="register_first_name">Prénom</string>
+    <string name="register_last_name">Nom</string>
+    <string name="register_phone">Téléphone</string>
+    <string name="register_i_am">Je suis</string>
+    <string name="gender_female">Femme</string>
+    <string name="gender_male">Homme</string>
+    <string name="gender_other">Autre</string>
+    <string name="register_birth_date">Date de naissance</string>
+    <string name="register_under_18">Tu pourras t\'inscrire, mais la vidéo n\'ouvrira qu\'à 18 ans.</string>
+    <plurals name="register_age">
+        <item quantity="one">%d an</item>
+        <item quantity="many">%d ans</item>
+        <item quantity="other">%d ans</item>
+    </plurals>
+    <string name="register_country">Pays</string>
+    <string name="register_country_title">Ton pays</string>
+
+    <!-- Google -->
+    <string name="google_welcome_named">Bienvenue, %1$s !</string>
+    <string name="google_welcome">Bienvenue !</string>
+    <string name="google_connected_as">Connecté avec %1$s. Encore quelques détails pour créer ton compte.</string>
+    <string name="google_unavailable">Connexion Google pas encore activée.</string>
+    <string name="google_timeout">Google ne répond pas. Réessaie ou utilise ton mot de passe.</string>
+    <string name="google_unexpected">Réponse Google inattendue.</string>
+    <string name="google_no_account">Aucun compte Google disponible sur ce téléphone.</string>
+    <string name="google_unreadable">Réponse Google illisible. Réessaie.</string>
+    <string name="google_failed">Connexion Google impossible pour le moment. Réessaie ou utilise ton mot de passe.</string>
+    <string name="google_error_profile">Vérifie le pseudo (3 à 48 caractères : lettres, chiffres, _ . -), le nom, le genre et la date de naissance.</string>
+    <string name="google_error_refused">Connexion Google refusée ou expirée. Réessaie avec Google.</string>
+    <string name="google_error_password_only">Ce compte doit se connecter avec son nom d\'utilisateur et son mot de passe.</string>
+    <string name="google_error_username_taken">Ce pseudo est déjà pris. Choisis-en un autre.</string>
+    <string name="google_error_linked_elsewhere">Cette adresse est déjà liée à un autre compte Google.</string>
+    <string name="google_error_server_off">Connexion Google pas encore activée sur le serveur. Utilise ton mot de passe.</string>
+
+    <!-- Messages du compte -->
+    <string name="auth_code_sent">Code envoyé. Vérifie ta boîte mail (valable 10 minutes).</string>
+    <string name="auth_email_confirmed">Adresse e-mail confirmée.</string>
+    <string name="auth_reset_sent">Si un compte correspond, un code vient d\'être envoyé (valable 10 minutes).</string>
+    <string name="auth_reset_bad_code">Code invalide, expiré ou déjà utilisé.</string>
+    <string name="auth_reset_bad_password">Nouveau mot de passe invalide (12 caractères minimum).</string>
+    <string name="auth_password_changed">Mot de passe changé. Connecte-toi avec le nouveau.</string>
+    <string name="auth_admin_unsupported">Compte administrateur : connexion non prise en charge</string>
+
+    <!-- Erreurs communes -->
+    <string name="error_invalid">Données invalides.</string>
+    <string name="error_credentials">Identifiant, mot de passe ou code incorrect.</string>
+    <string name="error_forbidden">Accès refusé.</string>
+    <string name="error_not_found">Introuvable.</string>
+    <string name="error_minutes">%1$d min</string>
+    <string name="error_hours_minutes">%1$d h %2$d min</string>
+    <string name="error_reblock_wait">Après un déblocage, attends 24 h avant de rebloquer ce profil. Temps restant selon le serveur : %1$s.</string>
+    <string name="error_conflict">Ce nom d\'utilisateur, cet e-mail ou ce téléphone est déjà utilisé.</string>
+    <string name="error_media_refused">Média refusé ou limite d’envoi atteinte. Réessaie plus tard.</string>
+    <string name="error_storage_full">Stockage du serveur plein. Les messages texte restent disponibles.</string>
+    <string name="error_too_many">Trop de tentatives. Réessaie dans un moment.</string>
+    <string name="error_unavailable">Service indisponible (l\'envoi d\'e-mails n\'est pas configuré sur le serveur).</string>
+    <string name="error_server">Erreur serveur (%1$d).</string>
+    <string name="error_unreachable">Serveur injoignable. Vérifie ta connexion et réessaie.</string>
+    <string name="error_unexpected">Réponse inattendue du serveur.</string>
+</resources>

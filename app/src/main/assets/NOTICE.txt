@@ -1,0 +1,13 @@
+safety.tflite
+GantMan nsfw_model MobileNetV2 140/224. Voir nsfw_model_LICENSE.txt.
+https://github.com/GantMan/nsfw_model
+Conversion LiteRT distribuée par https://github.com/getknit/knit/tree/main/app/src/main/assets/moderation
+SHA-256 380f98f7685f9d8a386f8cc595b6dfcb972989aae3d1b8b270d3a4a5b96fab40
+
+intel0095_float32.tflite — Intel Corporation, Apache-2.0. Conversion par face_detection_tflite, sans modification dans Matcho.
+https://github.com/hugocornellier/face_detection_tflite/releases/download/models-v2/intel0095_float32.tflite
+SHA-256 0dd1addf3b165e61b1f1a1a957eeeaf1b9ce0c33472d48faa52b92a4fc9a83a0
+Voir licenses/intel0095.txt.
+
+Moteur de rendu Filament (Google), Apache-2.0. https://github.com/google/filament
+Les compagnons 3D sont générés par Matcho (Figure.kt), sans modèle externe. Leurs matériaux materials/companion.filamat, companion_fade.filamat et plush.filamat sont compilés par Matcho avec matc 1.82.0 (Filament, Apache-2.0) depuis app/src/main/materials.

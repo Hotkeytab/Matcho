@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English -->
+<resources>
+    <string name="language_title">Language</string>
+
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">OK</string>
+    <string name="action_back">Back</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_search">Search</string>
+    <string name="action_logout">Log out</string>
+
+    <string name="login_tagline">A great match, one swipe away.</string>
+    <string name="login_title_returning">Good to see you again</string>
+    <string name="login_title_new">Welcome to Winek</string>
+    <string name="login_username">Username</string>
+    <string name="login_password">Password</string>
+    <string name="login_submit">Log in</string>
+    <string name="login_forgot">Forgot password?</string>
+    <string name="login_new_here">New to Winek?\u0020</string>
+    <string name="login_create_account">Create an account</string>
+    <string name="password_hide">Hide password</string>
+    <string name="password_show">Show password</string>
+    <string name="login_or">or</string>
+    <string name="login_google">Continue with Google</string>
+    <string name="offline_title">Connection lost</string>
+
+    <string name="forgot_title">Forgot password</string>
+    <string name="forgot_intro_email">Enter your account\'s email address: we\'ll send a code valid for 10 minutes.</string>
+    <string name="forgot_intro_code">Paste the code from the email and choose a new password.</string>
+    <string name="forgot_email">Email address</string>
+    <string name="forgot_code">Code from the email</string>
+    <string name="forgot_new_password">New password</string>
+    <string name="forgot_confirm_password">Confirm password</string>
+    <string name="forgot_passwords_differ">Passwords don\'t match</string>
+    <string name="forgot_send_code">Get a code</string>
+    <string name="forgot_change_password">Change password</string>
+    <string name="forgot_resend">Resend code</string>
+    <string name="forgot_back_to_login">Back to log in</string>
+
+    <string name="register_step_account">Your account</string>
+    <string name="register_step_account_hint">Your username is the only thing others will see.</string>
+    <string name="register_step_identity">Who are you?</string>
+    <string name="register_step_identity_hint">Your name stays private and is never shown to members.</string>
+    <string name="register_step_details">Final details</string>
+    <string name="register_step_details_hint">Video is for people aged 18 and over.</string>
+    <string name="register_step_count">%1$d/%2$d</string>
+    <string name="register_create">Create my account</string>
+    <string name="register_have_account">I already have an account</string>
+    <string name="register_username">Username</string>
+    <string name="register_username_rule">3 to 48 characters: letters, digits, _ . -</string>
+    <string name="register_username_visible">The only thing others will see.</string>
+    <string name="register_email">Email</string>
+    <string name="register_email_invalid">Invalid email address</string>
+    <string name="register_password_max">72 bytes maximum</string>
+    <string name="register_password_min">At least 12 characters</string>
+    <string name="register_strength_short">Too short</string>
+    <string name="register_strength_fair">Fair</string>
+    <string name="register_strength_good">Strong</string>
+    <string name="register_strength_great">Excellent</string>
+    <string name="register_first_name">First name</string>
+    <string name="register_last_name">Last name</string>
+    <string name="register_phone">Phone</string>
+    <string name="register_i_am">I am</string>
+    <string name="gender_female">Woman</string>
+    <string name="gender_male">Man</string>
+    <string name="gender_other">Other</string>
+    <string name="register_birth_date">Date of birth</string>
+    <string name="register_under_18">You can sign up, but video will only open at 18.</string>
+    <plurals name="register_age">
+        <item quantity="one">%d year old</item>
+        <item quantity="other">%d years old</item>
+    </plurals>
+    <string name="register_country">Country</string>
+    <string name="register_country_title">Your country</string>
+
+    <string name="google_welcome_named">Welcome, %1$s!</string>
+    <string name="google_welcome">Welcome!</string>
+    <string name="google_connected_as">Signed in as %1$s. Just a few details to create your account.</string>
+    <string name="google_unavailable">Google sign-in isn\'t enabled yet.</string>
+    <string name="google_timeout">Google isn\'t responding. Try again or use your password.</string>
+    <string name="google_unexpected">Unexpected response from Google.</string>
+    <string name="google_no_account">No Google account on this phone.</string>
+    <string name="google_unreadable">Couldn\'t read Google\'s response. Try again.</string>
+    <string name="google_failed">Google sign-in isn\'t possible right now. Try again or use your password.</string>
+    <string name="google_error_profile">Check your username (3 to 48 characters: letters, digits, _ . -), name, gender and date of birth.</string>
+    <string name="google_error_refused">Google sign-in was refused or expired. Try again with Google.</string>
+    <string name="google_error_password_only">This account must log in with its username and password.</string>
+    <string name="google_error_username_taken">This username is taken. Choose another one.</string>
+    <string name="google_error_linked_elsewhere">This address is already linked to another Google account.</string>
+    <string name="google_error_server_off">Google sign-in isn\'t enabled on the server yet. Use your password.</string>
+
+    <string name="auth_code_sent">Code sent. Check your inbox (valid for 10 minutes).</string>
+    <string name="auth_email_confirmed">Email address confirmed.</string>
+    <string name="auth_reset_sent">If an account matches, a code has just been sent (valid for 10 minutes).</string>
+    <string name="auth_reset_bad_code">Invalid, expired or already used code.</string>
+    <string name="auth_reset_bad_password">Invalid new password (at least 12 characters).</string>
+    <string name="auth_password_changed">Password changed. Log in with the new one.</string>
+    <string name="auth_admin_unsupported">Administrator account: log in isn\'t supported here</string>
+
+    <string name="error_invalid">Invalid data.</string>
+    <string name="error_credentials">Incorrect username, password or code.</string>
+    <string name="error_forbidden">Access denied.</string>
+    <string name="error_not_found">Not found.</string>
+    <string name="error_minutes">%1$d min</string>
+    <string name="error_hours_minutes">%1$d h %2$d min</string>
+    <string name="error_reblock_wait">After unblocking, wait 24 h before blocking this profile again. Time left according to the server: %1$s.</string>
+    <string name="error_conflict">This username, email or phone is already in use.</string>
+    <string name="error_media_refused">Media refused or sending limit reached. Try again later.</string>
+    <string name="error_storage_full">Server storage is full. Text messages are still available.</string>
+    <string name="error_too_many">Too many attempts. Try again in a moment.</string>
+    <string name="error_unavailable">Service unavailable (email sending isn\'t set up on the server).</string>
+    <string name="error_server">Server error (%1$d).</string>
+    <string name="error_unreachable">Can\'t reach the server. Check your connection and try again.</string>
+    <string name="error_unexpected">Unexpected response from the server.</string>
+</resources>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fond d'icône : dégradé de marque Matcho (rose électrique → corail → ambre). -->
+<!-- Fond d'icône : dégradé de marque Matcho (indigo → bleu → océan). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -14,9 +14,9 @@
                 android:startY="0"
                 android:endX="108"
                 android:endY="108">
-                <item android:offset="0" android:color="#FF7B5CFF" />
-                <item android:offset="0.45" android:color="#FFFF2E7E" />
-                <item android:offset="1" android:color="#FFFFB547" />
+                <item android:offset="0" android:color="@color/matcho_raspberry" />
+                <item android:offset="0.45" android:color="@color/matcho_raspberry_deep" />
+                <item android:offset="1" android:color="@color/matcho_ember" />
             </gradient>
         </aapt:attr>
     </path>

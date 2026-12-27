@@ -15,9 +15,28 @@ okhttp = "5.5.1"
 kotlinxSerialization = "1.9.0"
 kotlinxCoroutines = "1.10.2"
 webrtc = "1.3.10"
+mlkitFace = "16.1.7"
+litert = "1.4.1"
 splashscreen = "1.2.0"
+# Moteur 3D Google (Apache-2.0). Code Java pur : la dépendance kotlin-stdlib 2.4 déclarée est exclue
+# dans app/build.gradle.kts car Kotlin 2.2.10 ne lit pas ses métadonnées.
+filament = "1.82.0"
+# Notifications appli fermée (Apache-2.0, service FCM gratuit). Initialisé à la main depuis app/google-services.json
+# (hors Git), sans le plugin google-services. Tire kotlin-stdlib 2.1.21, lisible par Kotlin 2.2.10.
+firebaseMessaging = "26.0.3"
+# Connexion avec Google (Apache-2.0, gratuit) : Credential Manager + bibliothèque Google ID. Le jeton est vérifié
+# par le serveur Matcho ; aucun SDK Firebase Auth.
+credentials = "1.6.0"
+googleId = "1.1.1"
 
 [libraries]
+mlkit-face = { module = "com.google.mlkit:face-detection", version.ref = "mlkitFace" }
+litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
+filament = { module = "com.google.android.filament:filament-android", version.ref = "filament" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
+androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
+androidx-credentials-play = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
+google-id = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleId" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
@@ -35,7 +54,6 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
-androidx-compose-ui-text-google-fonts = { group = "androidx.compose.ui", name = "ui-text-google-fonts" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashscreen" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttpSse = { group = "com.squareup.okhttp3", name = "okhttp-sse", version.ref = "okhttp" }

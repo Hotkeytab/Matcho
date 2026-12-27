@@ -40,17 +40,20 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.mymatchapp.data.api.MemberCard
 import com.example.mymatchapp.ui.components.GradientButton
 import com.example.mymatchapp.ui.home.Avatar
 import com.example.mymatchapp.ui.theme.LogoStyle
 import com.example.mymatchapp.ui.theme.MatchoAmber
-import com.example.mymatchapp.ui.theme.MatchoCyan
+import com.example.mymatchapp.ui.theme.MatchoBlush
 import com.example.mymatchapp.ui.theme.MatchoGradients
-import com.example.mymatchapp.ui.theme.MatchoPink
-import com.example.mymatchapp.ui.theme.MatchoViolet
+import com.example.mymatchapp.ui.theme.MatchoRaspberryDeep
+import com.example.mymatchapp.ui.theme.MatchoEmber
 import com.example.mymatchapp.ui.theme.MyMatchappTheme
 import kotlin.random.Random
+import androidx.compose.ui.res.stringResource
+import com.example.mymatchapp.R
 
 private data class Confetti(val x: Float, val speed: Float, val size: Float, val sway: Float, val color: Color, val phase: Float)
 
@@ -74,7 +77,7 @@ fun MatchCelebration(peer: MemberCard, onContinue: () -> Unit) {
     val fall = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(4_000, easing = LinearEasing)), label = "fall")
     val beat = transition.animateFloat(1f, 1.18f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "beat")
     val confetti = remember {
-        val palette = listOf(MatchoPink, MatchoAmber, MatchoViolet, MatchoCyan, Color.White)
+        val palette = listOf(MatchoRaspberryDeep, MatchoAmber, MatchoEmber, MatchoBlush, Color.White)
         List(70) {
             Confetti(
                 x = Random.nextFloat(), speed = 0.6f + Random.nextFloat() * 0.8f, size = 4f + Random.nextFloat() * 7f,
@@ -86,7 +89,7 @@ fun MatchCelebration(peer: MemberCard, onContinue: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xE60B0812), Color(0xF22E0F2A), Color(0xE60B0812))))
+            .background(Brush.verticalGradient(listOf(Color(0xE61C0F24), Color(0xF24A2347), Color(0xE61C0F24))))
             .clickable(remember { MutableInteractionSource() }, indication = null) {},
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -103,7 +106,7 @@ fun MatchCelebration(peer: MemberCard, onContinue: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
         ) {
             Text(
-                "C'est un\nmatch !",
+                stringResource(R.string.match_title),
                 style = LogoStyle.copy(brush = Brush.linearGradient(MatchoGradients.Match)),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.graphicsLayer {
@@ -128,14 +131,14 @@ fun MatchCelebration(peer: MemberCard, onContinue: () -> Unit) {
                 ) { Icon(Icons.Rounded.Favorite, null, tint = Color.White) }
             }
             Text(
-                "Toi et ${peer.username} vous êtes plu.\nVous êtes maintenant amis.",
+                stringResource(R.string.match_body, peer.username),
                 style = MaterialTheme.typography.titleMedium,
                 color = Color.White,
                 textAlign = TextAlign.Center,
             )
             Row(Modifier.fillMaxWidth()) {
                 GradientButton(
-                    text = "Continuer les rencontres",
+                    text = stringResource(R.string.match_continue),
                     onClick = onContinue,
                     brush = Brush.linearGradient(MatchoGradients.Match),
                     modifier = Modifier.fillMaxWidth(),
@@ -150,5 +153,23 @@ fun MatchCelebration(peer: MemberCard, onContinue: () -> Unit) {
 private fun CelebrationPreview() {
     MyMatchappTheme(darkTheme = true) {
         MatchCelebration(MemberCard(id = 2, username = "lina", age = 24), onContinue = {})
+    }
+}
+
+// Les signes alternent feu, terre, air, eau. L’ordre ne change pas la célébration.
+internal fun elementSymbol(first: Int, second: Int): String {
+    val a = first.mod(4)
+    val b = second.mod(4)
+    return when (minOf(a,b)*4 + maxOf(a,b)) {
+        0 -> "🎆"
+        1 -> "🌋"
+        2 -> "🔥"
+        3 -> "💗"
+        5 -> "🌿"
+        6 -> "🌸"
+        7 -> "🌱"
+        10 -> "✨"
+        11 -> "🌈"
+        else -> "🫧"
     }
 }

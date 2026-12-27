@@ -1,0 +1,23 @@
+// Matcho companion surface: plain lit plastic, no texture. Compiled with Filament matc 1.82.0
+// into assets/materials/companion.filamat (see docs/AUTONOMIE.md).
+material {
+    name : MatchoCompanion,
+    shadingModel : lit,
+    parameters : [
+        { type : float4, name : baseColor },
+        { type : float, name : roughness },
+        { type : float, name : glow }
+    ],
+    variantFilter : [ skinning, shadowReceiver, vsm, fog, ssr, stereo, motionVectors ],
+    specularAntiAliasing : false
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        material.baseColor = materialParams.baseColor;
+        material.roughness = materialParams.roughness;
+        material.metallic = 0.0;
+        material.emissive = vec4(materialParams.baseColor.rgb * materialParams.glow, 0.0);
+    }
+}

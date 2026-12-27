@@ -24,9 +24,9 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.tooling.preview.Preview
-import com.example.mymatchapp.ui.theme.MatchoCoral
-import com.example.mymatchapp.ui.theme.MatchoPink
-import com.example.mymatchapp.ui.theme.MatchoViolet
+import com.example.mymatchapp.ui.theme.MatchoApricot
+import com.example.mymatchapp.ui.theme.MatchoRaspberry
+import com.example.mymatchapp.ui.theme.MatchoPeach
 import com.example.mymatchapp.ui.theme.MyMatchappTheme
 import kotlin.math.cos
 import kotlin.math.sin
@@ -42,7 +42,11 @@ import kotlin.math.sin
 fun AuroraBackground(modifier: Modifier = Modifier, intensity: Float = 1f) {
     val base = MaterialTheme.colorScheme.background
     val dark = base.luminance() < 0.5f
-    val strength = intensity * if (dark) 0.55f else 0.35f
+    // Clair : halo discret, le fond reste crème comme la maquette validée.
+    val strength = intensity * if (dark) 0.20f else 0.06f
+    // Clair : pas de framboise dans le fond (elle le rosissait : #FCEAE8 au lieu du crème #FFF6F0) ;
+    // le halo principal devient pêche, les accents framboise restent sur les boutons et bulles.
+    val lead = if (dark) MatchoRaspberry else MatchoPeach
     val transition = rememberInfiniteTransition(label = "aurora")
     val time = transition.animateFloat(
         initialValue = 0f,
@@ -53,9 +57,9 @@ fun AuroraBackground(modifier: Modifier = Modifier, intensity: Float = 1f) {
 
     Box(modifier.fillMaxSize().background(base)) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ShaderAurora({ time.value }, base, strength)
+            ShaderAurora({ time.value }, base, strength, lead)
         } else {
-            CanvasAurora({ time.value }, strength)
+            CanvasAurora({ time.value }, strength, lead)
         }
     }
 }
@@ -100,10 +104,10 @@ half4 main(float2 coord) {
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun ShaderAurora(time: () -> Float, base: Color, strength: Float) {
+private fun ShaderAurora(time: () -> Float, base: Color, strength: Float, lead: Color) {
     val shader = remember { runCatching { RuntimeShader(AURORA_AGSL) }.getOrNull() }
     if (shader == null) {
-        CanvasAurora(time, strength)
+        CanvasAurora(time, strength, lead)
         return
     }
     val brush = remember(shader) { ShaderBrush(shader) }
@@ -112,15 +116,15 @@ private fun ShaderAurora(time: () -> Float, base: Color, strength: Float) {
         shader.setFloatUniform("time", time())
         shader.setFloatUniform("strength", strength)
         shader.setColorUniform("base", base.toArgb())
-        shader.setColorUniform("c1", MatchoPink.toArgb())
-        shader.setColorUniform("c2", MatchoViolet.toArgb())
-        shader.setColorUniform("c3", MatchoCoral.toArgb())
+        shader.setColorUniform("c1", lead.toArgb())
+        shader.setColorUniform("c2", MatchoPeach.toArgb())
+        shader.setColorUniform("c3", MatchoApricot.toArgb())
         drawRect(brush)
     }
 }
 
 @Composable
-private fun CanvasAurora(time: () -> Float, strength: Float) {
+private fun CanvasAurora(time: () -> Float, strength: Float, lead: Color) {
     Canvas(Modifier.fillMaxSize()) {
         val t = time() * 0.12f
         val r = size.maxDimension * 0.42f
@@ -132,9 +136,9 @@ private fun CanvasAurora(time: () -> Float, strength: Float) {
                 center = center,
             )
         }
-        halo(MatchoPink, 0.25f + 0.20f * sin(t * 1.1f), 0.20f + 0.12f * cos(t * 0.9f), strength * 0.8f)
-        halo(MatchoViolet, 0.80f + 0.18f * cos(t * 0.8f), 0.45f + 0.18f * sin(t * 1.3f), strength * 0.7f)
-        halo(MatchoCoral, 0.40f + 0.25f * sin(t * 0.6f + 2f), 0.90f + 0.10f * cos(t * 1.7f), strength * 0.6f)
+        halo(lead, 0.25f + 0.20f * sin(t * 1.1f), 0.20f + 0.12f * cos(t * 0.9f), strength * 0.8f)
+        halo(MatchoPeach, 0.80f + 0.18f * cos(t * 0.8f), 0.45f + 0.18f * sin(t * 1.3f), strength * 0.7f)
+        halo(MatchoApricot, 0.40f + 0.25f * sin(t * 0.6f + 2f), 0.90f + 0.10f * cos(t * 1.7f), strength * 0.6f)
     }
 }
 

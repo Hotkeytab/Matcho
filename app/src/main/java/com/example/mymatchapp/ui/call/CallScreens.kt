@@ -2,6 +2,9 @@
 
 package com.example.mymatchapp.ui.call
 
+import androidx.compose.material.icons.rounded.Call
+import com.example.mymatchapp.R
+import androidx.compose.ui.res.stringResource
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
@@ -59,7 +62,8 @@ import com.example.mymatchapp.data.api.MemberCard
 import com.example.mymatchapp.data.social.CallMatch
 import com.example.mymatchapp.ui.components.AuroraBackground
 import com.example.mymatchapp.ui.components.MemberAvatar
-import com.example.mymatchapp.ui.theme.MatchoPink
+import com.example.mymatchapp.ui.theme.MatchoRaspberryDeep
+import com.example.mymatchapp.ui.theme.MatchoBlush
 import com.example.mymatchapp.ui.theme.MyMatchappTheme
 import com.example.mymatchapp.ui.theme.SuccessGreen
 import kotlinx.coroutines.delay
@@ -75,15 +79,19 @@ fun OutgoingCallScreen(
     onConnected: (CallMatch) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    voice: Boolean = false,
 ) {
-    val vm: CallViewModel = viewModel(key = "call-$peerId", factory = CallViewModel.factory(peerId))
+    val vm: CallViewModel = viewModel(key = "call-$peerId-$voice", factory = CallViewModel.factory(peerId, voice))
     val state by vm.state.collectAsStateWithLifecycle()
+    val session = androidx.compose.runtime.saveable.rememberSaveable { java.util.UUID.randomUUID().toString() }
+    LaunchedEffect(vm, session) { vm.start(session) }
     val hangUp = {
         vm.cancel()
         onClose()
     }
     BackHandler(onBack = hangUp)
     LaunchedEffect(state) {
+        if (state != vm.state.value) return@LaunchedEffect
         when (val s = state) {
             is OutgoingCallState.Connected -> onConnected(s.match)
             is OutgoingCallState.Over -> {
@@ -94,13 +102,14 @@ fun OutgoingCallScreen(
         }
     }
     val status = when (val s = state) {
-        OutgoingCallState.Dialing -> "Appel…"
-        is OutgoingCallState.Ringing -> "Ça sonne…"
-        is OutgoingCallState.Connected -> "Connexion…"
+        OutgoingCallState.Dialing -> stringResource(R.string.call_connecting)
+        is OutgoingCallState.Ringing -> stringResource(R.string.call_ringing)
+        is OutgoingCallState.Connected -> stringResource(R.string.call_connecting)
         is OutgoingCallState.Over -> s.message
     }
-    CallLayout(peer, status, modifier) {
-        RoundAction(Icons.Rounded.CallEnd, "Raccrocher", HangUpRed, hangUp)
+    val kind = stringResource(if (voice) R.string.call_voice else R.string.call_video)
+    CallLayout(peer, "$kind · $status", modifier) {
+        RoundAction(Icons.Rounded.CallEnd, stringResource(R.string.video_hang_up), HangUpRed, hangUp)
     }
 }
 
@@ -111,6 +120,7 @@ fun IncomingCallOverlay(
     onAccept: () -> Unit,
     onDecline: () -> Unit,
     modifier: Modifier = Modifier,
+    voice: Boolean = false,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -135,9 +145,9 @@ fun IncomingCallOverlay(
             delay(1.2.seconds)
         }
     }
-    CallLayout(caller, "t'appelle en vidéo", modifier.background(Color.Black.copy(alpha = 0.35f))) {
-        RoundAction(Icons.Rounded.CallEnd, "Refuser", HangUpRed, onDecline)
-        RoundAction(Icons.Rounded.Videocam, "Accepter", SuccessGreen, onAccept, pulse = true)
+    CallLayout(caller, stringResource(if (voice) R.string.call_incoming_voice else R.string.call_incoming_video), modifier.background(Color.Black.copy(alpha = 0.35f))) {
+        RoundAction(Icons.Rounded.CallEnd, stringResource(R.string.action_decline), HangUpRed, onDecline)
+        RoundAction(if (voice) Icons.Rounded.Call else Icons.Rounded.Videocam, stringResource(R.string.action_accept), com.example.mymatchapp.ui.theme.SuccessGreenLight, onAccept, pulse = true)
     }
 }
 
@@ -170,7 +180,7 @@ private fun RingingAvatar(peer: MemberCard?) {
             repeat(3) { i ->
                 val p = (wave.value + i / 3f) % 1f
                 drawCircle(
-                    brush = Brush.sweepGradient(listOf(MatchoPink, Color(0xFFFFB547), MatchoPink)),
+                    brush = Brush.sweepGradient(listOf(MatchoRaspberryDeep, MatchoBlush, MatchoRaspberryDeep)),
                     radius = size.minDimension / 2f * (0.5f + 0.5f * p),
                     alpha = (1f - p) * 0.6f,
                     style = Stroke(width = 3.dp.toPx()),

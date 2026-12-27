@@ -18,17 +18,63 @@ data class DirectMessage(
     val readAt: String? = null,
     val kind: String = TEXT,
     /** Traduction côté destinataire (si activée des deux côtés). */
+    val clientId: String? = null,
     val translation: String? = null,
     val language: String? = null,
+    /** Une réaction par membre (codes de [Reactions]). */
+    val reactions: List<Reaction> = emptyList(),
+    val editedAt: String? = null,
+    val canReact: Boolean = true,
+    /** État d'une photo à vue unique : READY, OPENED ou EXPIRED (null hors ONCE ou envoi local). */
+    val once: String? = null,
+    val replyTo: Long? = null,
+    val expiresAt: String? = null,
 ) {
+    /** Photo à vue unique encore ouvrable (un envoi local sans état compte comme prêt). */
+    val onceReady: Boolean get() = kind == ONCE && (once == null || once == ONCE_READY)
     companion object {
+        const val WITHDRAWN = "WITHDRAWN"
         const val TEXT = "TEXT"
         const val PHOTO = "PHOTO"
         /** GIF animé conservé tel quel par le serveur (image/gif). */
         const val GIF = "GIF"
         const val VOICE = "VOICE"
+        const val COMPLIMENT = "COMPLIMENT"
         const val GIFT = "GIFT"
+        /** Photo à vue unique : jamais affichée en miniature, ouverte une seule fois puis effacée. */
+        const val ONCE = "ONCE"
+        const val ONCE_READY = "READY"
+        const val ONCE_OPENED = "OPENED"
+        const val ONCE_EXPIRED = "EXPIRED"
     }
+}
+
+@Serializable
+data class Reaction(val member: Long, val emoji: String)
+
+/** Codes acceptés par le serveur, dans l'ordre de la barre de réactions. */
+object Reactions {
+    val codes = listOf("love", "haha", "wow", "sad", "angry", "like")
+    private val glyphs = mapOf(
+        "love" to "❤️", "haha" to "😂", "wow" to "😮", "sad" to "😢", "angry" to "😡", "like" to "👍",
+    )
+    private val labels = mapOf(
+        "love" to com.example.mymatchapp.R.string.reaction_love, "haha" to com.example.mymatchapp.R.string.reaction_haha,
+        "wow" to com.example.mymatchapp.R.string.reaction_wow, "sad" to com.example.mymatchapp.R.string.reaction_sad,
+        "angry" to com.example.mymatchapp.R.string.reaction_angry, "like" to com.example.mymatchapp.R.string.reaction_like,
+    )
+    fun glyph(code: String) = glyphs[code] ?: "❤️"
+    fun label(code: String) = labels[code]?.let { com.example.mymatchapp.ui.i18n.AppText.get(it) } ?: code
+}
+
+/**
+ * Réactions affichées : celles du serveur, la mienne remplacée par [mine] si un changement local
+ * est en attente (`""` = retirée, null = aucun changement local).
+ */
+fun effectiveReactions(server: List<Reaction>, me: Long, mine: String?): List<Reaction> {
+    if (mine == null) return server
+    val others = server.filter { it.member != me }
+    return if (mine.isEmpty()) others else others + Reaction(me, mine)
 }
 
 @Serializable
@@ -36,7 +82,13 @@ data class OutgoingMessage(val body: String)
 
 /** GET /api/messages : une conversation (sans texte, à compléter par l'historique). */
 @Serializable
-data class ConversationRef(val peer: Long, val lastId: Long, val unread: Long = 0)
+data class ConversationRef(
+    val peer: Long,
+    val lastId: Long,
+    val unread: Long = 0,
+    val muted: Boolean = false,
+    val lastEditedAt: String? = null,
+)
 
 @Serializable
 data class FriendGraph(
@@ -54,6 +106,7 @@ data class EncounterEntry(
     val liked: Boolean = false,
     val favorite: Boolean = false,
     val friend: Boolean = false,
+    val matched: Boolean = false,
 )
 
 @Serializable
@@ -71,12 +124,27 @@ data class Notices(val unread: Long = 0, val items: List<Notice> = emptyList())
 @Serializable
 data class Notice(
     val id: Long,
-    /** MESSAGE, FRIEND, MATCH (resourceId = membre) ou CALL (resourceId = invitation). */
+    /**
+     * MESSAGE (resourceId = message), FRIEND, MATCH (resourceId = membre), CALL (resourceId = invitation)
+     * ou REACTION (resourceId = `membre:message:code`).
+     */
     val kind: String,
     val resourceId: String? = null,
     val createdAt: String? = null,
     val readAt: String? = null,
-)
+) {
+    /** Réaction à l'un de mes messages, ou null si l'alerte n'en est pas une valide. */
+    val reaction: ReactionNotice? get() {
+        if (kind != "REACTION") return null
+        val parts = resourceId?.split(':') ?: return null
+        if (parts.size != 3 || parts[2] !in Reactions.codes) return null
+        val member = parts[0].toLongOrNull()?.takeIf { it > 0 } ?: return null
+        val message = parts[1].toLongOrNull()?.takeIf { it > 0 } ?: return null
+        return ReactionNotice(member, message, parts[2])
+    }
+}
+
+data class ReactionNotice(val member: Long, val messageId: Long, val emoji: String)
 
 @Serializable
 data class Preferences(
@@ -114,11 +182,13 @@ data class PhotoUrl(val url: String)
 
 /** Sonnerie d'un appel entre amis (45 s). */
 @Serializable
-data class Ring(val id: String, val caller: Long, val recipient: Long, val expiresAt: String? = null)
+data class Ring(val id: String, val caller: Long, val recipient: Long, val expiresAt: String? = null, val ringing: Boolean = false,
+    /** Appel vocal (caméras éteintes au départ) ; faux pour un appel vidéo ou un ancien serveur. */
+    val voice: Boolean = false)
 
 /** Salle d'appel nominatif (POST accept, GET /api/calls/active). */
 @Serializable
-data class CallMatch(val room: String, val peer: Long, val initiator: Boolean)
+data class CallMatch(val room: String, val peer: Long, val initiator: Boolean, val voice: Boolean = false)
 
 // --- Dates --------------------------------------------------------------------------------------
 

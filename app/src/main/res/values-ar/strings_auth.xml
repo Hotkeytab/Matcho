@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- العربية (فصحى مبسطة) -->
+<resources>
+    <string name="language_title">اللغة</string>
+
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_confirm">تأكيد</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_continue">متابعة</string>
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="action_search">بحث</string>
+    <string name="action_logout">تسجيل الخروج</string>
+
+    <string name="login_tagline">لقاء جميل بلمسة واحدة.</string>
+    <string name="login_title_returning">سعداء بعودتك</string>
+    <string name="login_title_new">مرحبًا بك في Winek</string>
+    <string name="login_username">اسم المستخدم</string>
+    <string name="login_password">كلمة المرور</string>
+    <string name="login_submit">تسجيل الدخول</string>
+    <string name="login_forgot">نسيت كلمة المرور؟</string>
+    <string name="login_new_here">جديد على Winek؟\u0020</string>
+    <string name="login_create_account">إنشاء حساب</string>
+    <string name="password_hide">إخفاء كلمة المرور</string>
+    <string name="password_show">إظهار كلمة المرور</string>
+    <string name="login_or">أو</string>
+    <string name="login_google">المتابعة باستخدام Google</string>
+    <string name="offline_title">انقطع الاتصال</string>
+
+    <string name="forgot_title">نسيت كلمة المرور</string>
+    <string name="forgot_intro_email">أدخل البريد الإلكتروني لحسابك: سنرسل إليه رمزًا صالحًا لمدة 10 دقائق.</string>
+    <string name="forgot_intro_code">الصق الرمز الذي وصلك بالبريد واختر كلمة مرور جديدة.</string>
+    <string name="forgot_email">البريد الإلكتروني</string>
+    <string name="forgot_code">الرمز المرسل بالبريد</string>
+    <string name="forgot_new_password">كلمة المرور الجديدة</string>
+    <string name="forgot_confirm_password">تأكيد كلمة المرور</string>
+    <string name="forgot_passwords_differ">كلمتا المرور غير متطابقتين</string>
+    <string name="forgot_send_code">استلام رمز</string>
+    <string name="forgot_change_password">تغيير كلمة المرور</string>
+    <string name="forgot_resend">إعادة إرسال الرمز</string>
+    <string name="forgot_back_to_login">العودة إلى تسجيل الدخول</string>
+
+    <string name="register_step_account">حسابك</string>
+    <string name="register_step_account_hint">اسمك المستعار هو الشيء الوحيد الذي سيراه الآخرون.</string>
+    <string name="register_step_identity">من أنت؟</string>
+    <string name="register_step_identity_hint">يبقى اسمك خاصًا ولا يظهر للأعضاء أبدًا.</string>
+    <string name="register_step_details">تفاصيل أخيرة</string>
+    <string name="register_step_details_hint">الفيديو مخصص لمن هم في سن 18 عامًا فما فوق.</string>
+    <string name="register_step_count">%1$d/%2$d</string>
+    <string name="register_create">إنشاء حسابي</string>
+    <string name="register_have_account">لديّ حساب بالفعل</string>
+    <string name="register_username">الاسم المستعار</string>
+    <string name="register_username_rule">من 3 إلى 48 حرفًا: حروف لاتينية وأرقام و _ . -</string>
+    <string name="register_username_visible">الشيء الوحيد الذي سيراه الآخرون.</string>
+    <string name="register_email">البريد الإلكتروني</string>
+    <string name="register_email_invalid">بريد إلكتروني غير صالح</string>
+    <string name="register_password_max">72 بايت كحد أقصى</string>
+    <string name="register_password_min">12 حرفًا على الأقل</string>
+    <string name="register_strength_short">قصيرة جدًا</string>
+    <string name="register_strength_fair">مقبولة</string>
+    <string name="register_strength_good">قوية</string>
+    <string name="register_strength_great">ممتازة</string>
+    <string name="register_first_name">الاسم</string>
+    <string name="register_last_name">اللقب</string>
+    <string name="register_phone">الهاتف</string>
+    <string name="register_i_am">أنا</string>
+    <string name="gender_female">امرأة</string>
+    <string name="gender_male">رجل</string>
+    <string name="gender_other">آخر</string>
+    <string name="register_birth_date">تاريخ الميلاد</string>
+    <string name="register_under_18">يمكنك التسجيل، لكن الفيديو لن يُفتح إلا عند بلوغ 18 عامًا.</string>
+    <plurals name="register_age">
+        <item quantity="zero">%d عام</item>
+        <item quantity="one">عام واحد</item>
+        <item quantity="two">عامان</item>
+        <item quantity="few">%d أعوام</item>
+        <item quantity="many">%d عامًا</item>
+        <item quantity="other">%d عام</item>
+    </plurals>
+    <string name="register_country">البلد</string>
+    <string name="register_country_title">بلدك</string>
+
+    <string name="google_welcome_named">مرحبًا %1$s!</string>
+    <string name="google_welcome">مرحبًا!</string>
+    <string name="google_connected_as">تم الاتصال بـ %1$s. بقيت بعض التفاصيل لإنشاء حسابك.</string>
+    <string name="google_unavailable">تسجيل الدخول عبر Google غير مفعّل بعد.</string>
+    <string name="google_timeout">لا يستجيب Google. أعد المحاولة أو استخدم كلمة المرور.</string>
+    <string name="google_unexpected">ردّ غير متوقع من Google.</string>
+    <string name="google_no_account">لا يوجد حساب Google على هذا الهاتف.</string>
+    <string name="google_unreadable">تعذّرت قراءة ردّ Google. أعد المحاولة.</string>
+    <string name="google_failed">تعذّر تسجيل الدخول عبر Google حاليًا. أعد المحاولة أو استخدم كلمة المرور.</string>
+    <string name="google_error_profile">تحقّق من الاسم المستعار (من 3 إلى 48 حرفًا: حروف لاتينية وأرقام و _ . -) والاسم والجنس وتاريخ الميلاد.</string>
+    <string name="google_error_refused">رُفض تسجيل الدخول عبر Google أو انتهت صلاحيته. أعد المحاولة.</string>
+    <string name="google_error_password_only">يجب أن يسجّل هذا الحساب الدخول باسم المستخدم وكلمة المرور.</string>
+    <string name="google_error_username_taken">هذا الاسم المستعار مستخدم. اختر اسمًا آخر.</string>
+    <string name="google_error_linked_elsewhere">هذا البريد مرتبط بحساب Google آخر.</string>
+    <string name="google_error_server_off">تسجيل الدخول عبر Google غير مفعّل على الخادم بعد. استخدم كلمة المرور.</string>
+
+    <string name="auth_code_sent">تم إرسال الرمز. تحقّق من بريدك (صالح لمدة 10 دقائق).</string>
+    <string name="auth_email_confirmed">تم تأكيد البريد الإلكتروني.</string>
+    <string name="auth_reset_sent">إذا كان هناك حساب مطابق، فقد أُرسل رمز للتو (صالح لمدة 10 دقائق).</string>
+    <string name="auth_reset_bad_code">الرمز غير صالح أو منتهي الصلاحية أو مستخدم من قبل.</string>
+    <string name="auth_reset_bad_password">كلمة المرور الجديدة غير صالحة (12 حرفًا على الأقل).</string>
+    <string name="auth_password_changed">تم تغيير كلمة المرور. سجّل الدخول بالكلمة الجديدة.</string>
+    <string name="auth_admin_unsupported">حساب مسؤول: تسجيل الدخول غير مدعوم هنا</string>
+
+    <string name="error_invalid">بيانات غير صالحة.</string>
+    <string name="error_credentials">اسم المستخدم أو كلمة المرور أو الرمز غير صحيح.</string>
+    <string name="error_forbidden">الوصول مرفوض.</string>
+    <string name="error_not_found">غير موجود.</string>
+    <string name="error_minutes">%1$d د</string>
+    <string name="error_hours_minutes">%1$d س %2$d د</string>
+    <string name="error_reblock_wait">بعد إلغاء الحظر، انتظر 24 ساعة قبل حظر هذا الملف مجددًا. الوقت المتبقي حسب الخادم: %1$s.</string>
+    <string name="error_conflict">اسم المستخدم أو البريد أو الهاتف مستخدم بالفعل.</string>
+    <string name="error_media_refused">تم رفض الوسائط أو بلوغ حد الإرسال. أعد المحاولة لاحقًا.</string>
+    <string name="error_storage_full">مساحة الخادم ممتلئة. تبقى الرسائل النصية متاحة.</string>
+    <string name="error_too_many">محاولات كثيرة. أعد المحاولة بعد قليل.</string>
+    <string name="error_unavailable">الخدمة غير متاحة (إرسال البريد غير مهيأ على الخادم).</string>
+    <string name="error_server">خطأ في الخادم (%1$d).</string>
+    <string name="error_unreachable">تعذّر الوصول إلى الخادم. تحقّق من اتصالك وأعد المحاولة.</string>
+    <string name="error_unexpected">ردّ غير متوقع من الخادم.</string>
+</resources>

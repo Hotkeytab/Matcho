@@ -1,14 +1,25 @@
 pluginManagement {
     repositories {
-        google {
-            content {
-                includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google.*")
-                includeGroupByRegex("androidx.*")
+        val mirror = providers.gradleProperty("matcho.offlineRepo").orNull
+        if (mirror != null) {
+            maven {
+                url = file(mirror).toURI()
+                metadataSources {
+                    gradleMetadata()
+                    mavenPom()
+                }
             }
+        } else {
+            google {
+                content {
+                    includeGroupByRegex("com\\.android.*")
+                    includeGroupByRegex("com\\.google.*")
+                    includeGroupByRegex("androidx.*")
+                }
+            }
+            mavenCentral()
+            gradlePluginPortal()
         }
-        mavenCentral()
-        gradlePluginPortal()
     }
 }
 plugins {
@@ -17,8 +28,19 @@ plugins {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google()
-        mavenCentral()
+        val mirror = providers.gradleProperty("matcho.offlineRepo").orNull
+        if (mirror != null) {
+            maven {
+                url = file(mirror).toURI()
+                metadataSources {
+                    gradleMetadata()
+                    mavenPom()
+                }
+            }
+        } else {
+            google()
+            mavenCentral()
+        }
     }
 }
 

@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.example.mymatchapp.R
+import com.example.mymatchapp.ui.i18n.AppText
 
 data class ProfileUiState(
     val preferences: Preferences? = null,
@@ -32,6 +34,7 @@ data class ProfileUiState(
     val saving: Boolean = false,
     /** Incrémenté après un changement de photo pour forcer le rechargement de l'avatar. */
     val photoVersion: Int = 0,
+    val bioRevision: Int = 0,
     val info: String? = null,
     val error: String? = null,
 )
@@ -63,26 +66,28 @@ class ProfileViewModel(
         }
     }
 
-    fun savePreferences(preferences: Preferences) = act("Préférences enregistrées") {
+    fun savePreferences(preferences: Preferences) = act(AppText.get(R.string.toast_prefs_saved)) {
         val saved = api.savePreferences(preferences)
         _state.update { it.copy(preferences = saved) }
         // Effet immédiat sur les alertes système, sans attendre une reconnexion.
         hub.alertsEnabled = saved.notifications
+        hub.showPresence = saved.showPresence
     }
 
     /** PUT /api/profiles/{id} remplace tout : on renvoie les autres champs inchangés. */
-    fun saveBio(profileId: Long, bio: String, onSaved: () -> Unit) = act("Bio mise à jour") {
+    fun saveBio(profileId: Long, bio: String, onSaved: () -> Unit) = act(AppText.get(R.string.toast_bio_updated)) {
+        require(bio.codePointCount(0, bio.length) <= BIO_LIMIT)
         val current = _state.value.profile
         api.updateProfile(
             profileId,
             ProfileUpdate(
-                bio = bio.trim().take(255).ifEmpty { null },
+                bio = bio.trim().ifEmpty { null },
                 location = current?.location,
                 website = current?.website,
                 socialLinks = current?.socialLinks,
             ),
         )
-        _state.update { it.copy(profile = (current ?: ProfileDto(profileId)).copy(bio = bio.trim())) }
+        _state.update { it.copy(bioRevision = it.bioRevision + 1, profile = (current ?: ProfileDto(profileId)).copy(bio = bio.trim())) }
         onSaved()
     }
 
@@ -93,19 +98,19 @@ class ProfileViewModel(
                 val jpeg = PhotoCompressor.jpeg(app, uri) ?: error("illisible")
                 api.uploadPhoto(jpeg, "image/jpeg")
                 images.invalidate("/api/photo/$myId")
-                _state.update { it.copy(uploadingPhoto = false, photoVersion = it.photoVersion + 1, info = "Photo mise à jour") }
+                _state.update { it.copy(uploadingPhoto = false, photoVersion = it.photoVersion + 1, info = AppText.get(R.string.toast_photo_updated)) }
                 onDone()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalStateException) {
-                _state.update { it.copy(uploadingPhoto = false, error = "Impossible de lire cette photo.") }
+                _state.update { it.copy(uploadingPhoto = false, error = AppText.get(R.string.chat_photo_unreadable)) }
             } catch (e: Exception) {
                 _state.update { it.copy(uploadingPhoto = false, error = e.toUserMessage()) }
             }
         }
     }
 
-    fun deletePhoto(myId: Long, onDone: () -> Unit) = act("Photo supprimée") {
+    fun deletePhoto(myId: Long, onDone: () -> Unit) = act(AppText.get(R.string.toast_photo_deleted)) {
         api.deletePhoto()
         images.invalidate("/api/photo/$myId")
         _state.update { it.copy(photoVersion = it.photoVersion + 1) }

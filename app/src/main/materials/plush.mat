@@ -1,0 +1,82 @@
+// Matcho companion body: one seamless skinned mesh with vertex colours and procedural fur.
+// The fur is a fine combed noise evaluated on the rest pose (custom0), so it sticks to the
+// body when it moves. It darkens the gaps between strands, bumps the normal and adds a soft
+// sheen at grazing angles, like a plush. Compiled with Filament matc 1.82.0 into
+// assets/materials/plush.filamat (see docs/AUTONOMIE.md).
+material {
+    name : MatchoPlush,
+    shadingModel : lit,
+    requires : [ color, custom0 ],
+    parameters : [
+        { type : float, name : fur },
+        { type : float, name : roughness }
+    ],
+    variables : [ { name : rest, precision : high } ],
+    variantFilter : [ shadowReceiver, vsm, fog, ssr, stereo, motionVectors ],
+    specularAntiAliasing : true
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        material.rest = getCustom0();
+    }
+}
+
+fragment {
+    highp float hash(highp vec3 p) {
+        p = fract(p * 0.1031);
+        p += dot(p, p.zyx + 31.32);
+        return fract((p.x + p.y) * p.z);
+    }
+
+    highp float noise(highp vec3 p) {
+        highp vec3 i = floor(p);
+        highp vec3 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x),
+                       mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+                   mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x),
+                       mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+    }
+
+    void material(inout MaterialInputs material) {
+        float fur = materialParams.fur;
+        highp vec3 rest = variable_rest.xyz;
+        // Strands combed downwards (stretched along y) plus larger tufts.
+        highp float strands = noise(rest * vec3(1.35, 0.32, 1.35));
+        highp float tufts = noise(rest * vec3(0.3, 0.16, 0.3) + 7.0);
+        highp float h = mix(tufts, strands, 0.65);
+
+        // Bump from screen-space derivatives (no texture coordinates needed).
+        highp vec3 p = getWorldPosition();
+        highp vec3 dpdx = dFdx(p);
+        highp vec3 dpdy = dFdy(p);
+        highp float dhx = dFdx(h);
+        highp float dhy = dFdy(h);
+        mat3 frame = getWorldTangentFrame();
+        vec3 n = frame[2];
+        highp vec3 r1 = cross(dpdy, n);
+        highp vec3 r2 = cross(n, dpdx);
+        highp float det = dot(dpdx, r1);
+        vec3 bumped = n;
+        if (abs(det) > 1e-14) {
+            highp vec3 slope = (dhx * r1 + dhy * r2) / det;
+            // Fade the relief when strands get smaller than a pixel, to avoid sparkles.
+            float fine = clamp(1.6 - 2.0 * length(vec2(dhx, dhy)), 0.0, 1.0);
+            vec3 tilt = slope * 0.0045 * fur * fine;
+            float len = length(tilt);
+            if (len > 0.55) tilt *= 0.55 / len;
+            bumped = normalize(n - tilt);
+        }
+        material.normal = vec3(dot(frame[0], bumped), dot(frame[1], bumped), dot(frame[2], bumped));
+        prepareMaterial(material);
+
+        vec3 color = getColor().rgb;
+        float depth = mix(1.0, 0.74 + 0.36 * h, fur);
+        material.baseColor = vec4(color * depth, 1.0);
+        material.roughness = materialParams.roughness;
+        material.metallic = 0.0;
+        material.sheenColor = mix(color, vec3(1.0), 0.35) * 0.55 * fur;
+        material.sheenRoughness = 0.55;
+    }
+}

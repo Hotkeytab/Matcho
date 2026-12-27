@@ -17,13 +17,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
+import com.example.mymatchapp.data.social.parseInstant
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
+import com.example.mymatchapp.R
+import com.example.mymatchapp.ui.i18n.AppText
 
 sealed interface OutgoingCallState {
     data object Dialing : OutgoingCallState
     data class Ringing(val ring: Ring) : OutgoingCallState
     data class Connected(val match: CallMatch) : OutgoingCallState
     data class Over(val message: String) : OutgoingCallState
+}
+
+internal fun Ring.endMessage(serverNow: Long?): String {
+    val end = parseInstant(expiresAt)
+    return when {
+        !ringing -> AppText.get(R.string.call_unreachable)
+        end == null || serverNow == null || serverNow >= end -> AppText.get(R.string.call_no_answer)
+        else -> AppText.get(R.string.call_declined)
+    }
 }
 
 /**
@@ -34,6 +47,7 @@ class CallViewModel(
     private val api: MatchoApi,
     private val peer: Long,
     private val appScope: CoroutineScope,
+    private val voice: Boolean = false,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<OutgoingCallState>(OutgoingCallState.Dialing)
@@ -41,50 +55,73 @@ class CallViewModel(
 
     private var ring: Ring? = null
 
-    init {
-        viewModelScope.launch { dial() }
+    private var attempt: Job? = null
+
+    private var sessionId: String? = null
+
+    fun start(session: String) {
+        if (sessionId == session) return
+        sessionId = session
+        cancel()
+        _state.value = OutgoingCallState.Dialing
+        attempt = viewModelScope.launch { dial() }
     }
 
     private suspend fun dial() {
         val placed = try {
-            api.startCall(peer)
+            api.startCall(peer, voice)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             _state.value = OutgoingCallState.Over(
                 when ((e as? ApiException)?.code) {
-                    409 -> "Ton ami est déjà en appel."
-                    403 -> "Appel impossible : la vidéo n'est pas disponible entre vous."
-                    429 -> "Trop d'appels en peu de temps, réessaie dans un instant."
-                    else -> e.toUserMessage()
+                    409 -> AppText.get(R.string.call_friend_busy)
+                    403 -> AppText.get(R.string.call_video_unavailable)
+                    429 -> AppText.get(R.string.call_too_many)
+                    else -> if (e is java.io.IOException) AppText.get(R.string.call_unreachable) else e.toUserMessage()
                 },
             )
             return
         }
         ring = placed
-        _state.value = OutgoingCallState.Ringing(placed)
-        val deadline = System.currentTimeMillis() + 46_000
-        while (System.currentTimeMillis() < deadline) {
-            delay(1_200.milliseconds)
-            val active = runCatching { api.activeCall() }.getOrNull()
-            if (active != null) {
-                ring = null
-                _state.value = OutgoingCallState.Connected(active)
-                return
+        val result = withTimeoutOrNull(63_000) {
+            var pending = placed
+            while (true) {
+                delay(1_200)
+                try {
+                    val current = api.currentRing()
+                    if (current?.id != placed.id) {
+                        // L’acceptation retire l’invitation juste avant la création de la salle.
+                        val active = api.activeCall() ?: run {
+                            delay(350)
+                            api.activeCall()
+                        }
+                        if (active?.peer == peer) return@withTimeoutOrNull OutgoingCallState.Connected(active)
+                        return@withTimeoutOrNull OutgoingCallState.Over(pending.endMessage(api.serverTimeMillis()))
+                    }
+                    pending = current
+                    if (current.ringing) _state.value = OutgoingCallState.Ringing(current)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (e is ApiException && e.code == 403) break
+                    val deadline = parseInstant(pending.expiresAt)
+                    if (deadline != null && (api.serverTimeMillis() ?: 0L) >= deadline) break
+                    _state.value = OutgoingCallState.Dialing
+                }
             }
-            // Plus de sonnerie ni de salle : refusé (ou annulé ailleurs).
-            val stillRinging = runCatching { api.currentRing() }.getOrElse { placed }
-            if (stillRinging == null && runCatching { api.activeCall() }.getOrNull() == null) {
-                ring = null
-                _state.value = OutgoingCallState.Over("Appel refusé.")
-                return
-            }
+            null
         }
-        cancel()
-        _state.value = OutgoingCallState.Over("Pas de réponse.")
+        if (result == null) releaseRing() else ring = null
+        _state.value = result ?: OutgoingCallState.Over(AppText.get(R.string.call_unreachable))
     }
 
     fun cancel() {
+        attempt?.cancel()
+        releaseRing()
+    }
+
+    private fun releaseRing() {
         val current = ring ?: return
         ring = null
         // Portée de l'application : l'annulation part même si l'écran se ferme.
@@ -96,11 +133,11 @@ class CallViewModel(
     }
 
     companion object {
-        fun factory(peer: Long) = object : ViewModelProvider.Factory {
+        fun factory(peer: Long, voice: Boolean = false) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
                 val app = extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as MatchoApplication
-                return CallViewModel(app.api, peer, app.appScope) as T
+                return CallViewModel(app.api, peer, app.appScope, voice) as T
             }
         }
     }

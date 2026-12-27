@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.mymatchapp.data.video.RemoteFeed
 import org.webrtc.EglBase
 import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
@@ -24,6 +25,7 @@ fun VideoRenderer(
     modifier: Modifier = Modifier,
     mirror: Boolean = false,
     overlay: Boolean = false,
+    feed: RemoteFeed? = null,
 ) {
     var renderer by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
 
@@ -45,11 +47,12 @@ fun VideoRenderer(
         },
     )
 
-    DisposableEffect(track, renderer) {
+    DisposableEffect(track, renderer, feed) {
         val view = renderer
+        if (view != null) feed?.attach(view)
         if (track != null && view != null) runCatching { track.addSink(view) }
         onDispose {
-            // La piste distante peut déjà être libérée avec sa PeerConnection : on ignore l'erreur.
+            if (view != null) feed?.detach(view)
             if (track != null && view != null) runCatching { track.removeSink(view) }
             view?.clearImage()
         }

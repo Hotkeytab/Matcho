@@ -51,6 +51,7 @@ class PrivateImages(private val api: MatchoApi) {
 
     /** À appeler après un changement de photo de profil. */
     fun invalidate(path: String) {
+        raw.remove(path)
         cache.snapshot().keys.filter { it.startsWith("$path@") }.forEach(cache::remove)
     }
 

@@ -1,0 +1,25 @@
+// Translucent variant of companion.mat, used for the soft ground shadow.
+material {
+    name : MatchoCompanionFade,
+    shadingModel : lit,
+    blending : transparent,
+    depthWrite : false,
+    parameters : [
+        { type : float4, name : baseColor },
+        { type : float, name : roughness },
+        { type : float, name : glow }
+    ],
+    variantFilter : [ skinning, shadowReceiver, vsm, fog, ssr, stereo, motionVectors ],
+    specularAntiAliasing : false
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 c = materialParams.baseColor;
+        material.baseColor = vec4(c.rgb * c.a, c.a);
+        material.roughness = materialParams.roughness;
+        material.metallic = 0.0;
+        material.emissive = vec4(0.0);
+    }
+}

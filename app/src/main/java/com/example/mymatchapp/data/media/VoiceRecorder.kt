@@ -33,6 +33,17 @@ class VoiceRecorder {
 
     @Volatile private var stopRequested = false
 
+    @Volatile var paused = false
+        private set
+
+    fun reset() {
+        paused = false
+        stopRequested = false
+        _elapsedMs.value = 0
+    }
+
+    fun togglePause() { paused = !paused }
+
     fun stop() {
         stopRequested = true
     }
@@ -43,8 +54,6 @@ class VoiceRecorder {
      */
     @SuppressLint("MissingPermission")
     suspend fun record(): ByteArray? = withContext(Dispatchers.IO) {
-        stopRequested = false
-        _elapsedMs.value = 0
         val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val recorder = AudioRecord(
             MediaRecorder.AudioSource.VOICE_COMMUNICATION, SAMPLE_RATE,
@@ -60,8 +69,15 @@ class VoiceRecorder {
         try {
             recorder.startRecording()
             while (coroutineContext.isActive && !stopRequested && pcm.size() < MAX_PCM_BYTES) {
-                val read = recorder.read(chunk, 0, chunk.size)
-                if (read <= 0) continue
+                if (paused) {
+                    recorder.stop()
+                    _level.value = 0f
+                    while (paused && !stopRequested) kotlinx.coroutines.delay(50)
+                    if (stopRequested) break
+                    recorder.startRecording()
+                }
+                val read = recorder.read(chunk, 0, minOf(chunk.size, (MAX_PCM_BYTES - pcm.size()) / 2))
+                check(read > 0) { "Microphone indisponible" }
                 bytes.clear()
                 var sum = 0.0
                 for (i in 0 until read) {

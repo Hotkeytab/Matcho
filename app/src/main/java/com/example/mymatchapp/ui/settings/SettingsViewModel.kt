@@ -21,12 +21,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.example.mymatchapp.R
+import com.example.mymatchapp.ui.i18n.AppText
 
 data class SettingsUiState(
     val busy: Boolean = false,
     val devices: List<Device>? = null,
     val currentSessionId: String? = null,
-    /** Identifiants bloqués et fiches encore visibles (un blocage masque souvent la fiche). */
+    /** Liste privée du titulaire, limitée aux identifiants et pseudonymes. */
+    val blockedLoadFailed: Boolean = false,
     val blocked: List<Long>? = null,
     val blockedCards: Map<Long, MemberCard> = emptyMap(),
     val info: String? = null,
@@ -44,11 +47,11 @@ class SettingsViewModel(
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
-    fun saveAccount(userId: Long, update: AccountUpdate, onSaved: () -> Unit) = act("Compte mis à jour") {
+    fun saveAccount(userId: Long, update: AccountUpdate, onSaved: () -> Unit) = act(AppText.get(R.string.toast_account_updated)) {
         try {
             api.updateAccount(userId, update)
         } catch (e: ApiException) {
-            if (e.code == 409) throw ApiException(400, listOf("Ce numéro de téléphone est déjà utilisé par un autre compte."))
+            if (e.code == 409) throw ApiException(400, listOf(AppText.get(R.string.error_phone_taken)))
             throw e
         }
         onSaved()
@@ -59,7 +62,7 @@ class SettingsViewModel(
         try {
             api.changePassword(current, next)
         } catch (e: ApiException) {
-            if (e.code == 400) throw ApiException(400, listOf("Mot de passe actuel incorrect ou nouveau mot de passe invalide (12 caractères minimum)."))
+            if (e.code == 400) throw ApiException(400, listOf(AppText.get(R.string.error_password_change)))
             throw e
         }
         signOutLocally()
@@ -74,7 +77,7 @@ class SettingsViewModel(
         }
     }
 
-    fun revokeDevice(id: String) = act("Appareil déconnecté") {
+    fun revokeDevice(id: String) = act(AppText.get(R.string.toast_device_signed_out)) {
         api.revokeDevice(id)
         if (id == _state.value.currentSessionId) {
             signOutLocally()
@@ -89,24 +92,26 @@ class SettingsViewModel(
     }
 
     fun loadBlocked() {
+        _state.update { it.copy(blocked = null, blockedCards = emptyMap(), blockedLoadFailed = false, error = null) }
         viewModelScope.launch {
             try {
-                val ids = api.blocks()
-                _state.update { it.copy(blocked = ids) }
-                val cards = ids.chunked(50).flatMap { chunk -> runCatching { api.members(chunk) }.getOrDefault(emptyList()) }
-                _state.update { it.copy(blockedCards = cards.associateBy(MemberCard::id)) }
+                val profiles = api.blockedProfiles()
+                val cards = profiles.associate { profile ->
+                    profile.id to MemberCard(profile.id, profile.username ?: AppText.get(R.string.account_unavailable))
+                }
+                _state.update { it.copy(blocked = profiles.map { profile -> profile.id }, blockedCards = cards) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(blocked = emptyList(), error = e.toUserMessage()) }
+                _state.update { it.copy(blockedLoadFailed = true, error = e.toUserMessage()) }
             }
         }
     }
 
-    fun unblock(peer: Long) = act("Membre débloqué. Une nouvelle invitation sera nécessaire pour vous écrire.") {
+    fun unblock(peer: Long) = act(AppText.get(R.string.toast_unblocked)) {
         api.unblock(peer)
-        _state.update { s -> s.copy(blocked = s.blocked?.minus(peer)) }
-        hub.refreshFriends()
+        _state.update { s -> s.copy(blocked = s.blocked?.minus(peer), blockedCards = s.blockedCards - peer) }
+        runCatching { hub.refreshFriends() }
     }
 
     fun clearMessages() = _state.update { it.copy(info = null, error = null) }

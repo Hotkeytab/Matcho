@@ -1,5 +1,12 @@
 package com.example.mymatchapp.ui.video
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import com.example.mymatchapp.R
+import androidx.compose.ui.res.stringResource
+import com.example.mymatchapp.ui.components.ReportDialog
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -13,7 +20,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -45,7 +51,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -57,36 +62,34 @@ import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material.icons.rounded.WifiOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -116,7 +119,7 @@ import com.example.mymatchapp.ui.components.GradientButton
 import com.example.mymatchapp.ui.components.MessageBanner
 import com.example.mymatchapp.ui.home.Avatar
 import com.example.mymatchapp.ui.theme.MatchoGradients
-import com.example.mymatchapp.ui.theme.MatchoPink
+import com.example.mymatchapp.ui.theme.MatchoRaspberryDeep
 import com.example.mymatchapp.ui.theme.MyMatchappTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -126,13 +129,16 @@ import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
 
 private val PERMISSIONS = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+private val VOICE_PERMISSIONS = arrayOf(Manifest.permission.RECORD_AUDIO)
 
 /**
  * Écran de rencontre vidéo. Le ViewModel (caméra, WebRTC, socket) vit exactement le temps de l'écran :
  * il est libéré dès qu'on revient à l'accueil. Passer l'app en arrière-plan termine la session.
  */
 @Composable
-fun VideoScreen(onExit: () -> Unit, directRoom: String? = null, directPeer: MemberCard? = null) {
+fun VideoScreen(onExit: () -> Unit, directRoom: String? = null, directPeer: MemberCard? = null, voice: Boolean = false) {
+    // Appel vocal : seul le micro est demandé ; la caméra le sera si l'on passe en vidéo.
+    val needed = if (voice) VOICE_PERMISSIONS else PERMISSIONS
     val context = LocalContext.current
     val activity = LocalActivity.current
 
@@ -144,7 +150,7 @@ fun VideoScreen(onExit: () -> Unit, directRoom: String? = null, directPeer: Memb
     }
 
     var granted by remember {
-        mutableStateOf(PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED })
+        mutableStateOf(needed.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED })
     }
     var askedOnce by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -159,8 +165,8 @@ fun VideoScreen(onExit: () -> Unit, directRoom: String? = null, directPeer: Memb
             AuroraBackground()
             PermissionGate(
                 permanentlyDenied = askedOnce && activity != null &&
-                    PERMISSIONS.none { androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, it) },
-                onRequest = { launcher.launch(PERMISSIONS) },
+                    needed.none { androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, it) },
+                onRequest = { launcher.launch(needed) },
                 onOpenSettings = {
                     context.startActivity(
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
@@ -170,7 +176,7 @@ fun VideoScreen(onExit: () -> Unit, directRoom: String? = null, directPeer: Memb
             )
         }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-            granted = PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+            granted = needed.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
         }
         return
     }
@@ -186,17 +192,28 @@ fun VideoScreen(onExit: () -> Unit, directRoom: String? = null, directPeer: Memb
     }
     val vm: VideoViewModel = viewModel(
         viewModelStoreOwner = owner,
-        factory = VideoViewModel.factory(directRoom, directPeer),
+        factory = VideoViewModel.factory(directRoom, directPeer, voice),
         extras = extras,
     )
 
     LaunchedEffect(Unit) { vm.start() }
+    val cameraNeeded = stringResource(R.string.call_camera_needed)
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) vm.toggleCamera() else vm.showNotice(cameraNeeded)
+    }
+    val toggleCamera = {
+        val missing = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+        if (!vm.state.value.cameraOn && missing) cameraPermission.launch(Manifest.permission.CAMERA) else vm.toggleCamera()
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         vm.leave()
         onExit()
     }
 
     val state by vm.state.collectAsStateWithLifecycle()
+    com.example.mymatchapp.ui.components.CaptureEffect(state.phase == VideoPhase.InCall) {
+        state.room?.let(vm::reportCapture)
+    }
     val local by vm.localVideo.collectAsStateWithLifecycle()
     val remote by vm.remoteVideo.collectAsStateWithLifecycle()
     // Appel entre amis raccroché (par moi ou par l'autre) : retour.
@@ -207,13 +224,19 @@ fun VideoScreen(onExit: () -> Unit, directRoom: String? = null, directPeer: Memb
         localVideo = { mod, overlay ->
             VideoRenderer(local, vm.eglContext, mod, mirror = state.frontCamera, overlay = overlay)
         },
-        remoteVideo = { mod -> VideoRenderer(remote, vm.eglContext, mod) },
+        remoteVideo = { mod ->
+            key(state.room) { VideoRenderer(null, vm.eglContext, mod, feed = remote?.takeIf { it.room == state.room }) }
+        },
+        onArrival = vm::arrived,
+        onShield = vm::shield,
+        onBlock = vm::block,
         onSkip = vm::skip,
         onLike = vm::like,
         onReport = vm::report,
         onToggleMic = vm::toggleMic,
-        onToggleCamera = vm::toggleCamera,
+        onToggleCamera = toggleCamera,
         onSwitchCamera = vm::switchCamera,
+        onToggleSpeaker = vm::toggleSpeaker,
         onRetry = vm::retry,
         onClearNotice = vm::clearNotice,
         onDismissCelebration = vm::dismissCelebration,
@@ -234,7 +257,7 @@ fun VideoContent(
     remoteVideo: @Composable (Modifier) -> Unit,
     onSkip: () -> Unit,
     onLike: () -> Unit,
-    onReport: (String) -> Unit,
+    onReport: suspend (String) -> Unit,
     onToggleMic: () -> Unit,
     onToggleCamera: () -> Unit,
     onSwitchCamera: () -> Unit,
@@ -243,8 +266,13 @@ fun VideoContent(
     onDismissCelebration: () -> Unit,
     onExit: () -> Unit,
     onHangUp: () -> Unit = {},
+    onArrival: (String) -> Unit = {},
+    onShield: (String) -> Unit = {},
+    onBlock: () -> Unit = {},
+    onToggleSpeaker: () -> Unit = {},
 ) {
-    var reporting by remember { mutableStateOf(false) }
+    var reporting by remember(state.phase, state.memberId) { mutableStateOf(false) }
+    val live = state.phase == VideoPhase.InCall
     val inEncounter = state.room != null
 
     LaunchedEffect(state.notice) {
@@ -255,25 +283,25 @@ fun VideoContent(
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        // --- Couche vidéo principale ---
-        if (inEncounter) {
-            SwipeToSkip(enabled = !state.direct && (state.phase == VideoPhase.InCall || state.phase == VideoPhase.Matched), onSkip = onSkip) {
-                Box(Modifier.fillMaxSize()) {
-                    remoteVideo(Modifier.fillMaxSize())
-                    AnimatedVisibility(state.phase == VideoPhase.Matched, enter = fadeIn(), exit = fadeOut()) {
-                        ConnectingVeil(state.peer)
+        // Aucun SurfaceView distant avant la fin du trajet ET la validation du média.
+        when {
+            // Appel entre amis, caméra de l'ami éteinte (appel vocal ou caméra coupée) : avatar animé.
+            live && state.direct && !state.peerCameraOn -> VoiceStage(state.peer, state.room, state.voice)
+            live -> key(state.room) {
+                SwipeToSkip(enabled = !state.direct, onSkip = onSkip) {
+                    if (state.remoteDark) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(stringResource(R.string.video_paused), color = Color.White)
+                        }
+                    } else {
+                        remoteVideo(Modifier.fillMaxSize())
                     }
                 }
             }
-        } else {
-            // En recherche : ma caméra en plein écran, voilée, avec un radar.
-            localVideo(Modifier.fillMaxSize(), false)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xAA0B0812), Color(0xDD0B0812)))))
-            if (state.direct && state.phase != VideoPhase.Failed) {
-                ConnectingVeil(state.peer)
-            } else if (state.phase == VideoPhase.Searching || state.phase == VideoPhase.Connecting) {
-                SearchingRadar(connecting = state.phase == VideoPhase.Connecting)
-            }
+            state.phase == VideoPhase.Protected || state.phase == VideoPhase.Failed -> AuroraBackground()
+            state.direct -> ConnectingVeil(state.peer)
+            // Rencontre aléatoire mise de côté (branche `rencontre-video-v1`) : seuls les appels entre amis passent ici.
+            else -> AuroraBackground()
         }
 
         // Dégradés haut/bas pour la lisibilité des contrôles sur la vidéo.
@@ -285,26 +313,37 @@ fun VideoContent(
 
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             // --- Vignette locale déplaçable ---
-            if (inEncounter) DraggablePip { mod -> localVideo(mod, true) }
+            if (live && state.cameraOn) DraggablePip { mod -> localVideo(mod, true) }
 
             // --- Barre du haut ---
             Row(
                 Modifier.fillMaxWidth().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GlassIconButton(Icons.Rounded.Close, "Quitter", onExit)
+                GlassIconButton(Icons.Rounded.Close, stringResource(R.string.video_quit), onExit)
                 Spacer(Modifier.width(12.dp))
-                Text("matcho", style = MaterialTheme.typography.titleLarge.copy(brush = MatchoGradients.brand()))
+                Text(
+                    "winek",
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    style = MaterialTheme.typography.titleLarge.copy(brush = Brush.linearGradient(MatchoGradients.Match)),
+                )
+                if (live) key(state.room) { QualityBadge(state.quality) }
             }
 
             MessageBanner(
                 error = null,
-                info = state.notice,
+                info = state.notice ?: state.cameraHint.takeIf { live && state.cameraOn },
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 84.dp, start = 24.dp, end = 24.dp),
             )
 
             // --- Contrôles latéraux (en bas à droite, sous la vignette, au-dessus de l'indice de swipe) ---
-            Column(
+            if (!live && !state.direct && !state.cameraOn && state.phase != VideoPhase.Protected && state.phase != VideoPhase.Failed) {
+                Box(Modifier.align(Alignment.TopEnd).padding(16.dp)) {
+                    GlassIconButton(Icons.Rounded.VideocamOff, stringResource(R.string.video_camera_back_on), onToggleCamera)
+                }
+            }
+            if (live || state.direct && inEncounter) Column(
                 Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -313,22 +352,27 @@ fun VideoContent(
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         // Déjà amis : un nouveau like n'a pas de sens (le match a déjà eu lieu).
                         if (state.peer?.friend == true) {
-                            GlassIconButton(Icons.Rounded.Favorite, "Déjà amis", {}, active = false)
+                            GlassIconButton(Icons.Rounded.Favorite, stringResource(R.string.video_already_friends), {}, active = false)
                         } else {
                             LikeButton(liked = state.liked, onLike = onLike)
                         }
-                        GlassIconButton(Icons.Rounded.Flag, "Signaler", { reporting = true })
+                        GlassIconButton(Icons.Rounded.Shield, stringResource(R.string.video_shield), { state.room?.let(onShield) })
                     }
                 }
-                GlassIconButton(Icons.Rounded.Cameraswitch, "Changer de caméra", onSwitchCamera)
+                if (state.direct) GlassIconButton(
+                    Icons.AutoMirrored.Rounded.VolumeUp,
+                    stringResource(if (state.speakerOn) R.string.call_speaker_on else R.string.call_speaker_off),
+                    onToggleSpeaker, active = state.speakerOn,
+                )
+                if (state.cameraOn) GlassIconButton(Icons.Rounded.Cameraswitch, stringResource(R.string.video_switch_camera), onSwitchCamera)
                 GlassIconButton(
                     if (state.micOn) Icons.Rounded.Mic else Icons.Rounded.MicOff,
-                    if (state.micOn) "Couper le micro" else "Activer le micro",
+                    stringResource(if (state.micOn) R.string.video_mic_off else R.string.video_mic_on),
                     onToggleMic, active = state.micOn,
                 )
                 GlassIconButton(
                     if (state.cameraOn) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff,
-                    if (state.cameraOn) "Couper la caméra" else "Activer la caméra",
+                    stringResource(if (state.cameraOn) R.string.video_camera_off else R.string.video_camera_on),
                     onToggleCamera, active = state.cameraOn,
                 )
             }
@@ -339,7 +383,7 @@ fun VideoContent(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 AnimatedContent(
-                    targetState = state.peer,
+                    targetState = state.peer.takeIf { live },
                     transitionSpec = {
                         (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { it / 2 } + fadeOut())
                     },
@@ -357,8 +401,31 @@ fun VideoContent(
                 }
             }
 
+            if (state.phase == VideoPhase.Protected) {
+                GlassCard(Modifier.align(Alignment.Center).padding(24.dp)) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Rounded.Shield, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
+                        Text(state.safetyMessage.orEmpty(), textAlign = TextAlign.Center)
+                        if (state.actionPending) {
+                            LoadingIndicator()
+                        } else {
+                            if (state.memberId != null) {
+                                if (!state.reportSent) {
+                                    GradientButton(stringResource(R.string.action_report), { reporting = true }, Modifier.fillMaxWidth())
+                                }
+                                TextButton(onClick = onBlock) {
+                                    Text(stringResource(if (state.reportSent) R.string.action_block else R.string.video_block_only))
+                                }
+                            }
+                            TextButton(onClick = onRetry) { Text(stringResource(R.string.video_next_encounter)) }
+                        }
+                    }
+                }
+            }
+
             if (state.phase == VideoPhase.Failed) {
-                FailedCard(state.error ?: "Erreur inconnue.", onRetry, onExit, Modifier.align(Alignment.Center))
+                FailedCard(state.error ?: stringResource(R.string.video_unknown_error), onRetry, onExit, Modifier.align(Alignment.Center))
             }
         }
 
@@ -370,17 +437,15 @@ fun VideoContent(
         ) {
             val last = remember { mutableStateOf<MemberCard?>(null) }
             state.celebration?.let { last.value = it }
-            last.value?.let { MatchCelebration(it, onDismissCelebration) }
+            last.value?.let { MatchCelebration(it, onContinue = onDismissCelebration) }
         }
     }
 
     if (reporting) {
         ReportDialog(
             onDismiss = { reporting = false },
-            onConfirm = { reason ->
-                reporting = false
-                onReport(reason)
-            },
+            onBlock = onBlock,
+            onConfirm = onReport,
         )
     }
 }
@@ -455,51 +520,57 @@ private fun DraggablePip(content: @Composable (Modifier) -> Unit) {
 
 // --- États --------------------------------------------------------------------------------------
 
-/** Radar : ondes concentriques autour de la pastille Matcho pendant la recherche. */
+/** Voile pendant la négociation WebRTC, avec la fiche déjà connue du partenaire. */
+/** Appel sans vidéo de l'ami : avatar entouré d'ondes, nom et durée de l'appel. */
 @Composable
-private fun SearchingRadar(connecting: Boolean) {
-    val transition = rememberInfiniteTransition(label = "radar")
-    val wave = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2_000, easing = LinearEasing)), label = "wave")
-    val dots = transition.animateFloat(0f, 3.99f, infiniteRepeatable(tween(1_600, easing = LinearEasing)), label = "dots")
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(320.dp)) {
-            repeat(4) { i ->
-                val p = (wave.value + i / 4f) % 1f
-                drawCircle(
-                    brush = Brush.radialGradient(listOf(MatchoPink.copy(alpha = 0f), MatchoPink.copy(alpha = (1f - p) * 0.35f))),
-                    radius = size.minDimension / 2f * p,
-                )
-                drawCircle(
-                    color = MatchoPink.copy(alpha = (1f - p) * 0.6f),
-                    radius = size.minDimension / 2f * p,
-                    style = Stroke(2.dp.toPx()),
-                )
+private fun VoiceStage(peer: MemberCard?, room: String?, voice: Boolean) {
+    var seconds by remember(room) { mutableIntStateOf(0) }
+    LaunchedEffect(room) {
+        while (true) {
+            delay(1.seconds)
+            seconds++
+        }
+    }
+    val transition = rememberInfiniteTransition(label = "voice")
+    val wave = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2_200, easing = LinearEasing)), label = "wave")
+    Box(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2A1433), Color(0xFF1C0F24)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    repeat(3) { i ->
+                        val p = (wave.value + i / 3f) % 1f
+                        drawCircle(
+                            brush = Brush.sweepGradient(MatchoGradients.Match),
+                            radius = size.minDimension / 2f * (0.55f + 0.45f * p),
+                            alpha = (1f - p) * 0.5f,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()),
+                        )
+                    }
+                }
+                Avatar(peer?.username ?: "?", size = 120.dp)
             }
+            Text(peer?.username ?: "…", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            val label = stringResource(if (voice) R.string.call_voice else R.string.call_peer_camera_off)
+            Text(
+                "$label · ${"%d:%02d".format(seconds / 60, seconds % 60)}",
+                color = Color.White.copy(alpha = 0.8f),
+                style = MaterialTheme.typography.titleMedium,
+            )
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier.size(84.dp).clip(CircleShape).background(MatchoGradients.brand()),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Videocam, null, tint = Color.White, modifier = Modifier.size(40.dp)) }
-        }
-        Text(
-            (if (connecting) "Connexion" else "On te trouve quelqu'un") + ".".repeat(dots.value.toInt()),
-            style = MaterialTheme.typography.titleLarge,
-            color = Color.White,
-            modifier = Modifier.align(Alignment.Center).padding(top = 260.dp),
-        )
     }
 }
 
-/** Voile pendant la négociation WebRTC, avec la fiche déjà connue du partenaire. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ConnectingVeil(peer: MemberCard?) {
-    Box(Modifier.fillMaxSize().background(Color(0xCC0B0812)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color(0xCC1C0F24)), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (peer != null) Avatar(peer.username, size = 96.dp)
-            LoadingIndicator(color = MatchoPink, modifier = Modifier.size(56.dp))
-            Text("Connexion en cours…", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            LoadingIndicator(color = Color.White, modifier = Modifier.size(56.dp))
+            Text(stringResource(R.string.video_connecting), color = Color.White, style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -544,7 +615,7 @@ private fun SwipeHint(onSkip: () -> Unit) {
     ) {
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = Color.White,
             modifier = Modifier.graphicsLayer { translationX = -shift.value.dp.toPx() })
-        Text("Glisse pour passer", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.video_swipe_skip), color = Color.White, style = MaterialTheme.typography.labelLarge)
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White,
             modifier = Modifier.graphicsLayer { translationX = shift.value.dp.toPx() })
     }
@@ -556,8 +627,8 @@ private fun FailedCard(message: String, onRetry: () -> Unit, onExit: () -> Unit,
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Icon(Icons.Rounded.WifiOff, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
             Text(message, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
-            GradientButton("Réessayer", onRetry, Modifier.fillMaxWidth())
-            TextButton(onClick = onExit) { Text("Retour à l'accueil") }
+            GradientButton(stringResource(R.string.action_retry), onRetry, Modifier.fillMaxWidth())
+            TextButton(onClick = onExit) { Text(stringResource(R.string.video_back_home)) }
         }
     }
 }
@@ -600,7 +671,7 @@ private fun HangUpButton(onClick: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.CallEnd, "Raccrocher", tint = Color.White, modifier = Modifier.size(34.dp))
+        Icon(Icons.Rounded.CallEnd, stringResource(R.string.video_hang_up), tint = Color.White, modifier = Modifier.size(34.dp))
     }
 }
 
@@ -626,7 +697,7 @@ private fun LikeButton(liked: Boolean, onLike: () -> Unit) {
                     val angle = (i / seeds.size.toFloat()) * 2 * Math.PI + a
                     val distance = size.minDimension * (0.4f + 1.4f * p) * (0.7f + 0.3f * b)
                     drawCircle(
-                        color = MatchoPink.copy(alpha = 1f - p),
+                        color = MatchoRaspberryDeep.copy(alpha = 1f - p),
                         radius = 5.dp.toPx() * (1f - p * 0.5f),
                         center = center + Offset(
                             (kotlin.math.cos(angle) * distance).toFloat(),
@@ -651,57 +722,12 @@ private fun LikeButton(liked: Boolean, onLike: () -> Unit) {
         ) {
             Icon(
                 if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = if (liked) "Tu as aimé cette personne" else "J'aime",
+                contentDescription = stringResource(if (liked) R.string.video_liked else R.string.video_like),
                 tint = Color.White,
                 modifier = Modifier.size(32.dp),
             )
         }
     }
-}
-
-// --- Dialogues ----------------------------------------------------------------------------------
-
-private val REPORT_REASONS = listOf(
-    "Nudité ou contenu sexuel",
-    "Harcèlement ou insultes",
-    "Personne mineure",
-    "Spam ou arnaque",
-    "Violence",
-    "Autre",
-)
-
-@Composable
-private fun ReportDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var choice by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Rounded.Flag, null) },
-        title = { Text("Signaler cette personne") },
-        text = {
-            Column {
-                Text("La rencontre s'arrête et vous ne serez plus mis en relation.", style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(8.dp))
-                REPORT_REASONS.forEach { reason ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.small)
-                            .selectable(selected = choice == reason, onClick = { choice = reason }, role = Role.RadioButton)
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = choice == reason, onClick = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(reason)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { choice?.let(onConfirm) }, enabled = choice != null) { Text("Signaler") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
-    )
 }
 
 // --- Permissions --------------------------------------------------------------------------------
@@ -719,19 +745,18 @@ private fun PermissionGate(
                 Box(Modifier.size(72.dp).clip(CircleShape).background(MatchoGradients.brand()), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Videocam, null, tint = Color.White, modifier = Modifier.size(36.dp))
                 }
-                Text("Caméra et micro", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.video_permission_title), style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    if (permanentlyDenied) "L'accès a été refusé. Active la caméra et le micro dans les réglages de l'application."
-                    else "Matcho a besoin de ta caméra et de ton micro pour les rencontres vidéo. Rien n'est enregistré.",
+                    stringResource(if (permanentlyDenied) R.string.video_permission_denied else R.string.video_permission_body),
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 GradientButton(
-                    if (permanentlyDenied) "Ouvrir les réglages" else "Autoriser",
+                    stringResource(if (permanentlyDenied) R.string.video_open_settings else R.string.video_allow),
                     if (permanentlyDenied) onOpenSettings else onRequest,
                     Modifier.fillMaxWidth(),
                 )
-                TextButton(onClick = onExit) { Text("Plus tard") }
+                TextButton(onClick = onExit) { Text(stringResource(R.string.video_later)) }
             }
         }
     }

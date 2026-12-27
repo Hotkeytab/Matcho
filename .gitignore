@@ -15,3 +15,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+/.matcho-offline/
+# Configuration Firebase du projet (identifiants du projet, gardés hors de Git)
+google-services.json

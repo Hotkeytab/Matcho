@@ -12,61 +12,102 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.unit.dp
 
-private val DarkColors = darkColorScheme(
-    primary = MatchoPink,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF5C0F33),
-    onPrimaryContainer = Color(0xFFFFD9E4),
-    secondary = MatchoViolet,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF2E2266),
-    onSecondaryContainer = Color(0xFFE4DDFF),
-    tertiary = MatchoAmber,
-    onTertiary = Color(0xFF2B1700),
+internal val DarkColors = darkColorScheme(
+    surfaceDim = Night,
+    surfaceBright = NightSurfaceHigh,
+    surfaceTint = MatchoBlush,
+    inverseSurface = DawnSurfaceHigh,
+    inverseOnSurface = Night,
+    inversePrimary = AccentTextLight,
+    primary = MatchoBlush,
+    onPrimary = Color(0xFF5D1030),
+    primaryContainer = Color(0xFF7A1D42),
+    onPrimaryContainer = Color(0xFFFFD9E3),
+    secondary = MatchoPeach,
+    onSecondary = Color(0xFF4A1A05),
+    secondaryContainer = Color(0xFF6B2E12),
+    onSecondaryContainer = Color(0xFFFFE3D3),
+    tertiary = Color(0xFFE5B8F2),
+    onTertiary = Color(0xFF3A1F4D),
+    tertiaryContainer = Color(0xFF543566),
+    onTertiaryContainer = Color(0xFFF6DDFF),
     background = Night,
-    onBackground = Color(0xFFF4EEF8),
+    onBackground = Color(0xFFF6EEF5),
     surface = NightSurface,
-    onSurface = Color(0xFFF4EEF8),
+    onSurface = Color(0xFFF6EEF5),
     surfaceVariant = NightSurfaceHigh,
-    onSurfaceVariant = Color(0xFFC9BFD6),
+    onSurfaceVariant = Color(0xFFD9C6D6),
     surfaceContainerLowest = Night,
-    surfaceContainerLow = Color(0xFF120D1B),
+    surfaceContainerLow = Color(0xFF221329),
     surfaceContainer = NightSurface,
     surfaceContainerHigh = NightSurfaceHigh,
-    surfaceContainerHighest = Color(0xFF2B2339),
-    outline = NightOutline,
-    outlineVariant = Color(0xFF2A2236),
-    error = Color(0xFFFF6B81),
-    onError = Color(0xFF3D0010),
+    surfaceContainerHighest = Color(0xFF46304F),
+    // Contours de composants : 3:1 minimum (Material 3 / WCAG 1.4.11). Variante = séparateurs décoratifs.
+    outline = Color(0xFFA68FA3),
+    outlineVariant = Color(0xFF55405C),
+    error = Color(0xFFFFA59B),
+    onError = Color(0xFF470800),
 )
 
-private val LightColors = lightColorScheme(
-    primary = Color(0xFFE0115F),
+internal val LightColors = lightColorScheme(
+    surfaceDim = Color(0xFFF2E8E3),
+    surfaceBright = Color.White,
+    surfaceTint = AccentTextLight,
+    inverseSurface = NightSurfaceHigh,
+    inverseOnSurface = Color.White,
+    inversePrimary = MatchoBlush,
+    primary = MatchoRaspberryDeep,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFD9E4),
-    onPrimaryContainer = Color(0xFF3E0020),
-    secondary = Color(0xFF5B3FE0),
+    primaryContainer = Color(0xFFFFE3EA),
+    onPrimaryContainer = Color(0xFF5D1030),
+    secondary = MatchoEmber,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE4DDFF),
-    onSecondaryContainer = Color(0xFF1A0A5C),
-    tertiary = Color(0xFFB86E00),
+    secondaryContainer = Color(0xFFFFE6D9),
+    onSecondaryContainer = Color(0xFF5A1E04),
+    tertiary = Color(0xFF6B3F86),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFF3E2FA),
+    onTertiaryContainer = MatchoPlum,
     background = Dawn,
-    onBackground = Color(0xFF1D1424),
+    onBackground = MatchoPlum,
     surface = DawnSurface,
-    onSurface = Color(0xFF1D1424),
-    surfaceVariant = DawnSurfaceHigh,
-    onSurfaceVariant = Color(0xFF5C4F66),
+    onSurface = MatchoPlum,
+    surfaceVariant = Color(0xFFF6ECE8),
+    onSurfaceVariant = Color(0xFF6B4E66),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFFF9FC),
-    surfaceContainer = Color(0xFFFBF1F7),
-    surfaceContainerHigh = DawnSurfaceHigh,
-    surfaceContainerHighest = Color(0xFFEFE2EC),
-    outline = Color(0xFFD5C6D6),
-    outlineVariant = Color(0xFFEADDE9),
-    error = Color(0xFFD3173F),
+    surfaceContainerLow = Color(0xFFFFFBF8),
+    surfaceContainer = Color(0xFFFFF8F4),
+    // Fenêtres, menus, panneaux : blanc crème neutre comme la maquette Corail Romance validée ;
+    // le rose poudré reste réservé aux accents (primaryContainer).
+    surfaceContainerHigh = Color(0xFFFCF3EF),
+    surfaceContainerHighest = Color(0xFFF6EBE6),
+    outline = Color(0xFF8A6E84),
+    outlineVariant = Color(0xFFE8DDE0),
+    error = Color(0xFFBA3028),
 )
+
+/** Vrai en thème clair (fond lumineux). */
+val ColorScheme.isLight: Boolean get() = background.luminance() > 0.5f
+
+/** Accent pour le texte (compteurs, heures non lues, liens) : toujours ≥ 4,5:1 sur le fond. */
+val ColorScheme.accentText: Color get() = if (isLight) AccentTextLight else MatchoBlush
+
+val ColorScheme.lettering get() = MatchoGradients.lettering(isLight)
+
+/** Vert « en ligne », gains de jetons, validations. */
+val ColorScheme.success: Color get() = if (isLight) SuccessGreenLight else SuccessGreen
+
+/** Jetons : texte/icône et pastille. */
+val ColorScheme.coin: Color get() = if (isLight) CoinTextLight else MatchoAmber
+val ColorScheme.coinContainer: Color get() = if (isLight) CoinContainerLight else MatchoAmber.copy(alpha = 0.16f)
+
+/** Bulle reçue : blanche sur le fond à motifs en clair, avec un contour visible. */
+val ColorScheme.incomingBubble: Color get() = if (isLight) Color.White else surfaceContainerHighest
+val ColorScheme.incomingBubbleBorder: Color get() = if (isLight) Color(0xFFF0D2DC) else Color(0xFF5E4566)
 
 /** Formes très arrondies, signature Material 3 Expressive. */
 val MatchoShapes = Shapes(

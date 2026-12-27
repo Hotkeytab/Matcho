@@ -1,5 +1,7 @@
 package com.example.mymatchapp
 
+import com.example.mymatchapp.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.os.Bundle
 import com.example.mymatchapp.data.social.AlertNotifier
@@ -46,6 +48,8 @@ import com.example.mymatchapp.ui.components.GlassCard
 import com.example.mymatchapp.ui.components.GradientButton
 import com.example.mymatchapp.ui.components.LocalPrivateImages
 import com.example.mymatchapp.ui.shell.MainShell
+import com.example.mymatchapp.ui.tutorial.TutorialScreen
+import com.example.mymatchapp.ui.tutorial.rememberTutorialCompletion
 import com.example.mymatchapp.ui.theme.MyMatchappTheme
 
 class MainActivity : ComponentActivity() {
@@ -53,11 +57,26 @@ class MainActivity : ComponentActivity() {
         androidx.lifecycle.ViewModelProvider(this, AuthViewModel.Factory)[AuthViewModel::class.java]
     }
 
+    // Langue choisie dans l'appli sur Android 7 à 12 (Android 13+ : gérée par le système).
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.example.mymatchapp.ui.i18n.AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        // L'écran de démarrage reste affiché tant que la session n'est pas résolue (jetons + /api/me).
-        installSplashScreen().setKeepOnScreenCondition { vm.state.value is SessionState.Loading }
+        // L'écran de démarrage reste affiché tant que la session n'est pas résolue (jetons + /api/me)
+        // et que le moteur 3D du compagnon n'a pas compilé ses shaders (8 s au plus).
+        installSplashScreen().setKeepOnScreenCondition {
+            vm.state.value is SessionState.Loading || !com.example.mymatchapp.ui.astral.Stage.settled
+        }
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Démarre le moteur 3D du compagnon derrière l'écran de démarrage : son premier travail
+        // GPU (compilation des shaders) a lieu avant que l'interface soit utilisable.
+        com.example.mymatchapp.ui.astral.Stage.prepare(this)
+        // Barre système transparente même en navigation à trois boutons : le fond continue jusqu'en bas
+        // et la barre Matcho flotte au-dessus, sans bande blanche.
+        enableEdgeToEdge(navigationBarStyle = androidx.activity.SystemBarStyle.auto(
+            android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         handleAlertIntent(intent)
         setContent {
             MyMatchappTheme {
@@ -70,22 +89,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleAlertIntent(intent)
     }
 
     /** Alerte touchée : ouvrir la conversation concernée (prise en charge par MainShell). */
     private fun handleAlertIntent(intent: Intent?) {
-        val peer = intent?.getLongExtra(AlertNotifier.EXTRA_OPEN_CHAT, -1L) ?: -1L
-        if (peer > 0) {
-            (application as MatchoApplication).social.requestOpen(peer)
-            intent?.removeExtra(AlertNotifier.EXTRA_OPEN_CHAT)
-        }
+        val hub = (application as MatchoApplication).social
+        AlertNotifier.consume(this, intent, hub.myId)?.let(hub::requestOpen)
     }
 
     // Présence : active seulement quand l'application est visible.
     override fun onStart() {
         super.onStart()
-        (application as MatchoApplication).social.setForeground(true)
+        (application as MatchoApplication).apply {
+            social.setForeground(true)
+            outbox.wake()
+        }
     }
 
     override fun onStop() {
@@ -96,15 +116,20 @@ class MainActivity : ComponentActivity() {
 
 /** Racine : fond aurore plein écran (sous les barres système) et contenu dans la zone sûre. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+// Le contenu suit l'état complet (state), la cible ne sert qu'à déclencher la transition par type d'écran.
+@Suppress("UnusedContentLambdaTargetStateParameter")
 @Composable
 fun MatchoApp(vm: AuthViewModel = viewModel(factory = AuthViewModel.Factory)) {
     val state by vm.state.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
+    val google by vm.google.collectAsStateWithLifecycle()
+    val returning = com.example.mymatchapp.ui.auth.rememberReturning(state is SessionState.SignedIn)
     val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     val effects = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
 
     val signedIn = state as? SessionState.SignedIn
     val screen: Any = state::class
+    val finishTutorial = rememberTutorialCompletion()
 
     Box(Modifier.fillMaxSize()) {
         AuroraBackground(intensity = if (signedIn != null) 0.7f else 1f)
@@ -123,7 +148,9 @@ fun MatchoApp(vm: AuthViewModel = viewModel(factory = AuthViewModel.Factory)) {
                     LoadingIndicator(Modifier.padding(24.dp))
                 }
 
-                SessionState.SignedOut -> AuthFlow(
+                SessionState.SignedOut -> if (finishTutorial != null) {
+                    TutorialScreen(finishTutorial, safe)
+                } else AuthFlow(
                     action = action,
                     onLogin = vm::login,
                     onRegister = vm::register,
@@ -131,6 +158,12 @@ fun MatchoApp(vm: AuthViewModel = viewModel(factory = AuthViewModel.Factory)) {
                     onReset = vm::resetPassword,
                     onClearMessages = vm::clearMessages,
                     modifier = safe,
+                    google = google,
+                    onGoogleToken = vm::google,
+                    onGoogleError = vm::googleFailed,
+                    onGoogleSignup = vm::googleSignup,
+                    onGoogleCancel = vm::cancelGoogle,
+                    returning = returning,
                 )
 
                 is SessionState.Offline -> Box(safe) {
@@ -140,6 +173,7 @@ fun MatchoApp(vm: AuthViewModel = viewModel(factory = AuthViewModel.Factory)) {
                 // L'application connectée gère elle-même les marges système (vidéo bord à bord).
                 is SessionState.SignedIn -> MainShell(
                     me = s.me,
+                    finishTutorial = finishTutorial,
                     action = action,
                     onSendCode = vm::sendEmailCode,
                     onConfirmCode = vm::confirmEmail,
@@ -161,10 +195,10 @@ private fun OfflineScreen(message: String, onRetry: () -> Unit, onLogout: () -> 
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Connexion perdue", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.offline_title), style = MaterialTheme.typography.headlineSmall)
                 Text(message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                GradientButton("Réessayer", onRetry, Modifier.fillMaxWidth(), icon = Icons.Rounded.Refresh)
-                TextButton(onClick = onLogout) { Text("Se déconnecter") }
+                GradientButton(stringResource(R.string.action_retry), onRetry, Modifier.fillMaxWidth(), icon = Icons.Rounded.Refresh)
+                TextButton(onClick = onLogout) { Text(stringResource(R.string.action_logout)) }
             }
         }
     }

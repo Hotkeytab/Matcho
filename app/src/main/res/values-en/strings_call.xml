@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Appels entre amis (vocal et vidéo). -->
+<resources>
+    <string name="call_voice">Voice call</string>
+    <string name="call_video">Video call</string>
+    <string name="call_incoming_voice">is calling you (voice call)</string>
+    <string name="call_incoming_video">is video calling you</string>
+    <string name="call_speaker_on">Speaker on</string>
+    <string name="call_speaker_off">Turn on speaker</string>
+    <string name="call_camera_failed">Couldn\'t open the camera.</string>
+    <string name="call_mic_failed">Couldn\'t open the microphone.</string>
+    <string name="call_camera_needed">Allow the camera to switch to video.</string>
+    <string name="call_peer_camera_off">Camera off</string>
+    <string name="call_channel">Calls</string>
+</resources>

@@ -1,5 +1,8 @@
 package com.example.mymatchapp.ui.components
 
+import com.example.mymatchapp.R
+import androidx.compose.ui.res.stringResource
+import com.example.mymatchapp.ui.theme.success
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -15,6 +18,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -82,6 +87,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymatchapp.ui.theme.LogoStyle
 import com.example.mymatchapp.ui.theme.MatchoGradients
+import com.example.mymatchapp.ui.theme.lettering
 import com.example.mymatchapp.ui.theme.MyMatchappTheme
 import com.example.mymatchapp.ui.theme.SuccessGreen
 import kotlinx.coroutines.delay
@@ -120,7 +126,7 @@ fun MatchoMark(modifier: Modifier = Modifier, size: Dp = 88.dp) {
 /** Logo texte en dégradé de marque. */
 @Composable
 fun MatchoWordmark(modifier: Modifier = Modifier, style: TextStyle = LogoStyle) {
-    Text("matcho", modifier = modifier, style = style.copy(brush = MatchoGradients.brand()))
+    Text("winek", modifier = modifier, style = style.copy(brush = MaterialTheme.colorScheme.lettering))
 }
 
 // --- Boutons --------------------------------------------------------------------------------
@@ -161,8 +167,10 @@ fun GradientButton(
                 scaleY = scale
                 this.alpha = alpha
             }
+            .shadow(if (pressed) 1.dp else 6.dp, CircleShape, spotColor = MaterialTheme.colorScheme.primary)
             .clip(CircleShape)
             .background(brush)
+            .border(1.25.dp, highlightEdge(), CircleShape)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -191,6 +199,20 @@ fun GradientButton(
 
 // --- Surfaces -------------------------------------------------------------------------------
 
+/** Filet bicolore sur les surfaces, adapté aux thèmes clair et sombre. */
+@Composable
+internal fun surfaceEdge(): BorderStroke {
+    val colors = MaterialTheme.colorScheme
+    return BorderStroke(1.25.dp, Brush.linearGradient(listOf(
+        colors.primary.copy(.60f), colors.outline.copy(.42f),
+        colors.secondary.copy(.48f), colors.primary.copy(.56f),
+    )))
+}
+
+internal fun highlightEdge() = Brush.verticalGradient(listOf(
+    Color.White.copy(.66f), Color.White.copy(.12f), Color.Black.copy(.18f),
+))
+
 /** Carte translucide « verre » posée sur le fond aurore. */
 @Composable
 fun GlassCard(
@@ -202,16 +224,19 @@ fun GlassCard(
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.extraLarge,
-        color = colors.surfaceContainer.copy(alpha = 0.72f),
+        color = colors.surfaceContainer.copy(alpha = 0.94f),
         // Couleur translucide : contentColorFor() ne la reconnaît pas, on fixe le contenu explicitement.
         contentColor = colors.onSurface,
-        border = BorderStroke(
-            1.dp,
-            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.04f))),
-        ),
-        tonalElevation = 0.dp,
+        border = surfaceEdge(),
+        shadowElevation = 3.dp,
     ) {
-        Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+        Column(
+            Modifier.background(Brush.linearGradient(listOf(
+                colors.primary.copy(.075f), Color.Transparent, colors.secondary.copy(.055f),
+            ))).padding(contentPadding),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = content,
+        )
     }
 }
 
@@ -221,7 +246,7 @@ fun GlassCard(
 private fun fieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-    unfocusedBorderColor = Color.Transparent,
+    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(.78f),
 )
 
 /** Champ texte basé sur [TextFieldState] (API Compose moderne, sans VisualTransformation). */
@@ -284,7 +309,7 @@ fun MatchoPasswordField(
             IconButton(onClick = { revealed = !revealed }) {
                 Icon(
                     if (revealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    contentDescription = if (revealed) "Masquer le mot de passe" else "Afficher le mot de passe",
+                    contentDescription = if (revealed) stringResource(R.string.password_hide) else stringResource(R.string.password_show),
                 )
             }
         },
@@ -316,7 +341,7 @@ fun PickerField(
             onClick = onClick,
             shape = MaterialTheme.shapes.medium,
             color = colors.surfaceContainerHigh.copy(alpha = 0.5f),
-            border = if (isError) BorderStroke(1.dp, colors.error) else null,
+            border = if (isError) BorderStroke(1.dp, colors.error) else surfaceEdge(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -361,7 +386,7 @@ fun MessageBanner(error: String?, info: String?, modifier: Modifier = Modifier) 
         val last = remember { mutableStateOf(text.orEmpty()) }
         if (text != null) last.value = text
         val isError = error != null
-        val tint = if (isError) MaterialTheme.colorScheme.error else SuccessGreen
+        val tint = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.success
         Surface(
             shape = MaterialTheme.shapes.medium,
             color = tint.copy(alpha = 0.14f),

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_gift_sent">هدية مُرسلة</string>
+    <string name="wallet_gift_received">هدية مستلمة</string>
+    <string name="wallet_credit">رموز مُضافة</string>
+    <string name="wallet_debit">رموز مُستخدمة</string>
+</resources>

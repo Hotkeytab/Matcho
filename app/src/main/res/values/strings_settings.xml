@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_identity">Identité</string>
+    <string name="settings_identity_private">Privé : jamais affiché aux autres membres.</string>
+    <string name="settings_phone_invalid">Numéro invalide</string>
+    <string name="settings_video_meetings">Vidéo et rencontres</string>
+    <string name="settings_birth_locked">Déjà déclarée : elle ne peut plus être modifiée.</string>
+    <string name="settings_birth_needed">Nécessaire pour débloquer la vidéo (18 ans révolus). Définitive une fois enregistrée.</string>
+    <string name="settings_birth_minor">La vidéo n\'ouvrira qu\'à 18 ans.</string>
+    <string name="settings_birth_final">%1$s · définitive une fois enregistrée</string>
+    <string name="settings_confirm_birth_title">Confirmer ta date de naissance ?</string>
+    <string name="settings_confirm_birth_body">%1$s — elle ne pourra plus être modifiée ensuite.</string>
+    <string name="action_confirm_short">Confirmer</string>
+    <string name="settings_password">Mot de passe</string>
+    <string name="settings_current_password">Mot de passe actuel</string>
+    <string name="settings_confirm_new_password">Confirmer le nouveau mot de passe</string>
+    <string name="settings_password_logout_all">Tous tes appareils seront déconnectés : reconnecte-toi ensuite avec le nouveau mot de passe.</string>
+    <string name="settings_change_password">Changer le mot de passe</string>
+    <string name="settings_devices">Appareils connectés</string>
+    <string name="settings_no_devices">Aucun appareil.</string>
+    <string name="settings_logout_all">Déconnecter tous les appareils</string>
+    <string name="settings_logout_all_title">Tout déconnecter ?</string>
+    <string name="settings_logout_all_body">Cet appareil sera aussi déconnecté.</string>
+    <string name="settings_disconnect">Déconnecter</string>
+    <string name="settings_unknown_device">Appareil inconnu</string>
+    <string name="settings_this_device">Cet appareil</string>
+    <string name="settings_connected_at">Connecté %1$s</string>
+    <string name="settings_leave">Quitter</string>
+    <string name="blocked_load_failed">Impossible de charger les profils bloqués.</string>
+    <string name="blocked_empty_title">Personne n\'est bloqué</string>
+    <string name="blocked_empty_body">Bloque un membre depuis une conversation : il ne pourra plus te contacter.</string>
+    <string name="blocked_member_number">Membre n°%1$d</string>
+    <string name="blocked_label">Bloqué</string>
+    <string name="action_unblock">Débloquer</string>
+    <string name="unblock_title">Débloquer %1$s ?</string>
+    <string name="unblock_body">Tu devras attendre 24 h avant de pouvoir bloquer à nouveau ce profil. Vous ne redeviendrez pas amis automatiquement. Tu pourras toujours le signaler.</string>
+    <string name="toast_account_updated">Compte mis à jour</string>
+    <string name="error_phone_taken">Ce numéro de téléphone est déjà utilisé par un autre compte.</string>
+    <string name="error_password_change">Mot de passe actuel incorrect ou nouveau mot de passe invalide (12 caractères minimum).</string>
+    <string name="toast_device_signed_out">Appareil déconnecté</string>
+    <string name="toast_unblocked">Profil débloqué. Tu pourras le bloquer à nouveau dans 24 h.</string>
+</resources>

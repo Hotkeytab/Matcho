@@ -12,17 +12,23 @@ import java.io.ByteArrayOutputStream
 
 /**
  * Prépare une photo choisie dans le sélecteur système : côté long limité à 1600 px (comme le serveur),
- * réencodage JPEG 85 %, ce qui supprime les métadonnées EXIF (GPS compris).
+ * réencodage JPEG adaptatif (300 ko maximum), ce qui supprime les métadonnées EXIF (GPS compris).
  */
 object PhotoCompressor {
     private const val MAX_SIDE = 1600
 
     suspend fun jpeg(context: Context, uri: Uri): ByteArray? = withContext(Dispatchers.Default) {
         runCatching { decode(context, uri) }.getOrNull()?.let { bitmap ->
-            ByteArrayOutputStream().use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
-                out.toByteArray()
+            val out = ByteArrayOutputStream()
+            var image = bitmap
+            for (quality in listOf(85, 76, 68, 68, 68, 68, 68)) {
+                out.reset()
+                if (!image.compress(Bitmap.CompressFormat.JPEG, quality, out)) return@withContext null
+                if (out.size() <= 300_000) return@withContext out.toByteArray()
+                if (quality == 68) image = Bitmap.createScaledBitmap(image,
+                    (image.width * 3 / 4).coerceAtLeast(1), (image.height * 3 / 4).coerceAtLeast(1), true)
             }
+            null
         }
     }
 

@@ -18,6 +18,7 @@ import javax.crypto.spec.GCMParameterSpec
  * Les deux secrets sont sérialisés dans un seul blob écrit par commit() : une rotation remplace
  * toujours la paire d'un coup, jamais l'un sans l'autre. Ne jamais journaliser les jetons.
  */
+@android.annotation.SuppressLint("ApplySharedPref") // commit() voulu, voir ci-dessus
 class TokenStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

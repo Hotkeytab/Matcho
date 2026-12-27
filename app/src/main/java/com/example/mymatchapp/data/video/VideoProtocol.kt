@@ -11,7 +11,10 @@ data class Signal(val kind: String, val data: String) {
     companion object {
         const val OFFER = "OFFER"
         const val ANSWER = "ANSWER"
+        const val CAPTURE = "CAPTURE"
         const val ICE = "ICE"
+        /** Caméra « on » / « off » pendant un appel entre amis. */
+        const val CAMERA = "CAMERA"
     }
 }
 

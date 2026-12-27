@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_identity">Identity</string>
+    <string name="settings_identity_private">Private: never shown to other members.</string>
+    <string name="settings_phone_invalid">Invalid number</string>
+    <string name="settings_video_meetings">Video and encounters</string>
+    <string name="settings_birth_locked">Already declared: it can no longer be changed.</string>
+    <string name="settings_birth_needed">Required to unlock video (18 or older). Final once saved.</string>
+    <string name="settings_birth_minor">Video will only open at 18.</string>
+    <string name="settings_birth_final">%1$s · final once saved</string>
+    <string name="settings_confirm_birth_title">Confirm your date of birth?</string>
+    <string name="settings_confirm_birth_body">%1$s — it can’t be changed afterwards.</string>
+    <string name="action_confirm_short">Confirm</string>
+    <string name="settings_password">Password</string>
+    <string name="settings_current_password">Current password</string>
+    <string name="settings_confirm_new_password">Confirm the new password</string>
+    <string name="settings_password_logout_all">All your devices will be signed out: sign in again with the new password.</string>
+    <string name="settings_change_password">Change password</string>
+    <string name="settings_devices">Signed-in devices</string>
+    <string name="settings_no_devices">No devices.</string>
+    <string name="settings_logout_all">Sign out all devices</string>
+    <string name="settings_logout_all_title">Sign out everywhere?</string>
+    <string name="settings_logout_all_body">This device will be signed out too.</string>
+    <string name="settings_disconnect">Sign out</string>
+    <string name="settings_unknown_device">Unknown device</string>
+    <string name="settings_this_device">This device</string>
+    <string name="settings_connected_at">Signed in %1$s</string>
+    <string name="settings_leave">Leave</string>
+    <string name="blocked_load_failed">Couldn’t load blocked profiles.</string>
+    <string name="blocked_empty_title">Nobody is blocked</string>
+    <string name="blocked_empty_body">Block a member from a conversation: they won’t be able to contact you anymore.</string>
+    <string name="blocked_member_number">Member #%1$d</string>
+    <string name="blocked_label">Blocked</string>
+    <string name="action_unblock">Unblock</string>
+    <string name="unblock_title">Unblock %1$s?</string>
+    <string name="unblock_body">You’ll have to wait 24 h before you can block this profile again. You won’t become friends again automatically. You can still report them.</string>
+    <string name="toast_account_updated">Account updated</string>
+    <string name="error_phone_taken">This phone number is already used by another account.</string>
+    <string name="error_password_change">Current password incorrect or new password invalid (12 characters minimum).</string>
+    <string name="toast_device_signed_out">Device signed out</string>
+    <string name="toast_unblocked">Profile unblocked. You can block it again in 24 h.</string>
+</resources>

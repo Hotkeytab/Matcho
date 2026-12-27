@@ -40,6 +40,10 @@ data class Tokens(
 }
 
 @Serializable
+internal data class SelfieStep(val nonce: String? = null, val gesture: String? = null, val index: Int, val done: Boolean,
+    val compare: Boolean = false, val matched: Boolean = false)
+
+@Serializable
 data class LoginRequest(val username: String, val password: String)
 
 @Serializable
@@ -61,11 +65,41 @@ data class RegisterRequest(
     val country: String? = null,
 )
 
+/** Champs demandés pour créer un compte avec Google ; l'adresse vient du jeton Google. */
+@Serializable
+data class GoogleSignup(
+    val username: String,
+    /** "male", "female" ou "other". */
+    val gender: String,
+    /** Date ISO yyyy-MM-dd. */
+    val dateOfBirth: String,
+    /** Code pays ISO sur 2 lettres. */
+    val country: String,
+    val firstName: String,
+    val lastName: String,
+)
+
+@Serializable
+internal data class GoogleLoginRequest(val idToken: String, val profile: GoogleSignup? = null)
+
+/** Réponse 202 : nouveau membre, profil à compléter (suggestions de Google, modifiables). */
+@Serializable
+data class GoogleProfileNeeded(val email: String, val firstName: String? = null, val lastName: String? = null)
+
+/** Issue d'une connexion Google : session ouverte ou profil à compléter. */
+sealed interface GoogleOutcome {
+    data class SignedIn(val tokens: Tokens) : GoogleOutcome
+    data class NeedsProfile(val needed: GoogleProfileNeeded) : GoogleOutcome
+}
+
 @Serializable
 data class EmailConfirmation(val code: String)
 
 @Serializable
 data class ReportReason(val reason: String)
+
+@Serializable
+data class BlockedProfile(val id: Long, val username: String? = null)
 
 /** Corps de PUT /api/users/{id} : les champs absents restent inchangés. */
 @Serializable
@@ -120,6 +154,9 @@ data class Me(
     val profileId: Long? = null,
     val bio: String? = null,
     val photoUrl: String? = null,
+    val selfiePassed: Boolean = false,
+    val photoMatched: Boolean = false,
+    val matchoCode: String? = null,
 )
 
 /** Fiche publique d'un membre (GET /api/members/{id}, champ peer de MATCHED). */
@@ -132,6 +169,8 @@ data class MemberCard(
     val country: String? = null,
     val bio: String? = null,
     val photoUrl: String? = null,
+    val selfiePassed: Boolean = false,
+    val photoMatched: Boolean = false,
     val friend: Boolean = false,
     val online: Boolean? = null,
 )
@@ -142,4 +181,19 @@ internal data class ErrorBody(
     val errors: List<String>? = null,
     val message: String? = null,
     val error: String? = null,
+)
+
+/** PUT/DELETE /api/push/token : jeton FCM de l'appareil (secret d'appareil, jamais journalisé). */
+@Serializable
+data class PushDevice(val token: String)
+
+/** GET /api/weather : prévision MET Norway partagée par zone de 0,1° (cache du serveur Matcho). */
+@Serializable
+data class ZoneWeather(
+    val zone: String,
+    val symbol: String? = null,
+    val temperature: Double? = null,
+    val wind: Double? = null,
+    val fetchedAt: Long = 0,
+    val expires: Long = 0,
 )
