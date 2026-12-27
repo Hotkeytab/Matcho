@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Fusée">
+ <defs><linearGradient id="body" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#e0e0ff"/><stop offset="1" stop-color="#9fa8da"/></linearGradient></defs>
+ <g transform="translate(120 120) rotate(35)">
+  <g><animateTransform attributeName="transform" type="translate" values="0 6;0 -6;0 6" dur="0.6s" repeatCount="indefinite"/>
+   <path d="M-12 50Q0 100 12 50Z" fill="#ff9100"><animate attributeName="opacity" values="1;.4;1" dur=".3s" repeatCount="indefinite"/></path>
+   <path d="M0-80C30-50 30 10 22 50H-22C-30 10-30-50 0-80Z" fill="url(#body)"/>
+   <circle cy="-20" r="13" fill="#7c4dff" stroke="#fff" stroke-width="4"/>
+   <path d="M-22 20L-44 56L-20 50ZM22 20L44 56L20 50Z" fill="#ff4078"/>
+  </g>
+ </g>
+</svg>

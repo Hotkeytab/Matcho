@@ -17,8 +17,11 @@ import static org.springframework.http.HttpStatus.*;
 @RestController
 @RequestMapping("/api/calls")
 public class CallController {
-    /** Invitation à usage unique dont l’horodatage indique la fin de la sonnerie. */
-    public record Ring(UUID id, long caller, long recipient, Instant expiresAt) {}
+    /**
+     * Invitation à usage unique dont l’horodatage indique la fin de la sonnerie. [voice] : appel vocal
+     * (caméras éteintes au départ) plutôt que vidéo.
+     */
+    public record Ring(UUID id, long caller, long recipient, Instant expiresAt, boolean ringing, boolean voice) {}
     private final Map<Long,Ring> pending=new HashMap<>();
     private final Contacts contacts;
     private final CurrentUser users;
@@ -45,14 +48,15 @@ public class CallController {
     }
 
     /**
-     * Invite un ami disponible pour 45 secondes. Retourne la sonnerie ou 409 si déjà occupé.
+     * Attend 15 secondes la confirmation de réception. Retourne la sonnerie ou 409 si déjà occupé.
      *
      * @param principal titulaire authentifié
      * @param peer identifiant de l’autre membre
+     * @param voice vrai pour un appel vocal, faux (par défaut) pour un appel vidéo
      * @return invitation et date d’expiration
      */
     @PostMapping("/{peer}")
-    public Ring invite(Principal principal,@PathVariable long peer) {
+    public Ring invite(Principal principal,@PathVariable long peer,@RequestParam(defaultValue="false") boolean voice) {
         long me=users.id(principal);
         limits.check(RateLimits.Action.SEARCH,"user:"+principal.getName());
         check(me,peer);
@@ -61,7 +65,7 @@ public class CallController {
             expire();
             if (pending.containsKey(me) || pending.containsKey(peer) || matches.busy(me) || matches.busy(peer))
                 throw new ResponseStatusException(CONFLICT);
-            ring=new Ring(UUID.randomUUID(),me,peer,Instant.now().plusSeconds(45));
+            ring=new Ring(UUID.randomUUID(),me,peer,Instant.now().plusSeconds(15),false,voice);
             pending.put(me,ring);
             pending.put(peer,ring);
         }
@@ -88,6 +92,25 @@ public class CallController {
         return ring;
     }
 
+    /** Seul le destinataire qui affiche l'appel peut démarrer les 45 secondes de sonnerie. */
+    @PutMapping("/{invitation}/ringing")
+    public Ring ringing(Principal principal, @PathVariable UUID invitation) {
+        long id = users.id(principal);
+        Ring current = current(principal);
+        if (!current.id().equals(invitation)) throw new ResponseStatusException(NOT_FOUND);
+        if (current.recipient() != id) throw new ResponseStatusException(FORBIDDEN);
+        synchronized (pending) {
+            expire();
+            Ring ring = pending.get(id);
+            if (ring == null || !ring.id().equals(invitation)) throw new ResponseStatusException(NOT_FOUND);
+            if (ring.ringing()) return ring;
+            Ring confirmed = new Ring(invitation, ring.caller(), id, Instant.now().plusSeconds(45), true, ring.voice());
+            pending.put(id, confirmed);
+            pending.put(ring.caller(), confirmed);
+            return confirmed;
+        }
+    }
+
     private Ring take(long id,UUID reference,boolean accept) {
         synchronized (pending) {
             expire();
@@ -111,7 +134,7 @@ public class CallController {
     public MatchingService.Match accept(Principal principal,@PathVariable UUID invitation) {
         var ring=take(users.id(principal),invitation,true);
         check(ring.caller(),ring.recipient());
-        return matches.direct(ring.caller(),ring.recipient());
+        return matches.direct(ring.caller(),ring.recipient(),ring.voice());
     }
 
     /**

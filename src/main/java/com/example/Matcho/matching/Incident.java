@@ -17,6 +17,10 @@ class Incident {
     private Instant createdAt;
     private String reason;
 
+    // Levée explicite pour les cartes uniquement. Chaque nouveau signalement exclut par défaut.
+    @Column(name = "card_exclusion_lifted_at")
+    private Instant cardExclusionLiftedAt;
+
     /**
      * Construit la vue administrative du signalement sans charger les entités des comptes.
      *

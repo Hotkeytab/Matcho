@@ -15,4 +15,9 @@ public interface Incidents extends JpaRepository<Incident, Long> {
     @Query("select case when i.reporter = ?1 then i.subject else i.reporter end " +
            "from Incident i where i.reporter = ?1 or i.subject = ?1")
     Set<Long> excluded(long user);
+
+    /** Un seul signalement encore actif dans un sens ou dans l’autre suffit à masquer la carte. */
+    @Query("select case when i.reporter = ?1 then i.subject else i.reporter end " +
+           "from Incident i where (i.reporter = ?1 or i.subject = ?1) and i.cardExclusionLiftedAt is null")
+    Set<Long> excludedFromCards(long user);
 }

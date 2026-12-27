@@ -24,6 +24,8 @@ public class InboxEvents {
     private final com.example.Matcho.social.PreferenceStore preferences;
     private final LiveConnections live;
     private final JwtUtil tokens;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<InboxRelay> relay;
 
     InboxEvents(LiveConnections live, CurrentUser users, JwtUtil tokens, com.example.Matcho.social.PreferenceStore preferences) {
         this.preferences=preferences;
@@ -85,6 +87,26 @@ public class InboxEvents {
     }
 
     /**
+     * Réaction posée, changée ou retirée : l'autre participant recharge la conversation.
+     *
+     * @param event événement de synchronisation
+     */
+    @TransactionalEventListener
+    void refreshHistory(MessageActions.Refresh event) {
+        alert(event.member(), "history");
+    }
+
+    @TransactionalEventListener
+    void capture(MessageActions.Captured event) {
+        alert(event.recipient(), "capture");
+    }
+
+    @TransactionalEventListener
+    void reaction(ReactionController.ReactionChanged event) {
+        alert(event.recipient(),"reaction");
+    }
+
+    /**
      * Invite l’application connectée à consulter la liste des appels sans communiquer d’identité.
      *
      * @param event événement de synchronisation
@@ -121,10 +143,40 @@ public class InboxEvents {
      * @param event événement de synchronisation
      */
     public void alert(long recipient,String event) {
-        if (!streams.containsKey(recipient) || !preferences.settings(recipient).notifications()) return;
+        alert(recipient,event,"refresh");
+    }
+
+    /**
+     * Variante avec une donnée courte non privée (identifiant numérique), par exemple l'auteur de la frappe.
+     *
+     * @param recipient identifiant du destinataire
+     * @param event événement de synchronisation
+     * @param data "refresh" ou nombre décimal
+     */
+    public void alert(long recipient,String event,String data) {
+        var bridge=relay.getIfAvailable();
+        if (bridge!=null) bridge.publish(recipient,event,data);
+        deliver(recipient,event,data);
+        var push=pushes.getIfAvailable();
+        if (push!=null) push.signal(recipient,event);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<com.example.Matcho.notifications.PushSender> pushes;
+
+    /** Vrai si au moins un flux SSE du membre est ouvert sur ce serveur. */
+    public boolean connected(long member) { return streams.containsKey(member); }
+
+    void deliver(long recipient,String event) { deliver(recipient,event,"refresh"); }
+
+    void deliver(long recipient,String event,String data) {
+        // Signal de synchronisation toujours envoyé : sans lui, désactiver les alertes coupait aussi la
+        // boîte de réception en direct et la sonnerie des appels. Le réglage notifications ne gouverne que
+        // les alertes persistées (NotificationController) et l'affichage d'alertes côté client.
+        if (!streams.containsKey(recipient)) return;
         for (var stream : streams.getOrDefault(recipient, Set.of())) {
             try {
-                stream.send(SseEmitter.event().name(event).data("refresh"));
+                stream.send(SseEmitter.event().name(event).data(data));
             } catch (IOException | IllegalStateException ignored) {
                 // Le client recharge sa boîte à la reconnexion, même si cette notification est perdue.
             }

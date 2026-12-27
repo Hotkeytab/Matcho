@@ -31,9 +31,10 @@ public interface MessageRepository extends JpaRepository<DirectMessage, Long> {
     @Query("""
         select case when m.sender = :me then m.recipient else m.sender end as peer,
                max(m.id) as lastId,
-               sum(case when m.recipient = :me and m.readAt is null then 1 else 0 end) as unread
-        from DirectMessage m where m.sender = :me or m.recipient = :me
-        group by case when m.sender = :me then m.recipient else m.sender end
+               sum(case when m.recipient = :me and m.readAt is null and m.withdrawnAt is null then 1 else 0 end) as unread
+        from DirectMessage m where (m.withdrawnAt is null or m.kind='WITHDRAWN') and
+          ((m.sender = :me and m.senderHiddenAt is null) or (m.recipient = :me and m.recipientHiddenAt is null))
+        group by peer
         order by max(m.id) desc
         """)
     List<Conversation> conversations(long me, Pageable page);
@@ -49,7 +50,8 @@ public interface MessageRepository extends JpaRepository<DirectMessage, Long> {
      */
     @Query("""
         select m from DirectMessage m where m.id < :before and
-          ((m.sender = :me and m.recipient = :peer) or (m.sender = :peer and m.recipient = :me))
+          (m.withdrawnAt is null or m.kind='WITHDRAWN') and ((m.sender = :me and m.recipient = :peer and m.senderHiddenAt is null)
+           or (m.sender = :peer and m.recipient = :me and m.recipientHiddenAt is null))
         order by m.id desc
         """)
     List<DirectMessage> history(long me, long peer, long before, Pageable page);
@@ -67,12 +69,12 @@ public interface MessageRepository extends JpaRepository<DirectMessage, Long> {
     @Modifying
     @Query("""
         update DirectMessage m set m.readAt = :now where m.recipient = :me and m.sender = :peer
-        and m.id <= :through and m.readAt is null
+        and m.id <= :through and m.readAt is null and m.withdrawnAt is null and m.recipientHiddenAt is null
         """)
     int read(long me, long peer, long through, Instant now);
 
     /**
-     * Compte les contacts actifs réciproques entre les deux comptes en excluant les signalements dans
+     * Compte les contacts actifs réciproques entre les deux comptes en excluant les blocages dans
      * les deux sens.
      * @param me identifiant du titulaire
      * @param peer identifiant du destinataire
@@ -84,9 +86,6 @@ public interface MessageRepository extends JpaRepository<DirectMessage, Long> {
         and u member of f.friends and not exists
         (select b.pairKey from MemberBlock b where (b.ownerId = :me and b.targetId = :peer)
         or (b.ownerId = :peer and b.targetId = :me))
-        and not exists
-        (select i.id from Incident i where (i.reporter = :me and i.subject = :peer)
-        or (i.reporter = :peer and i.subject = :me))
         """)
     long permitted(long me, long peer);
 
@@ -108,6 +107,44 @@ public interface MessageRepository extends JpaRepository<DirectMessage, Long> {
      */
     @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     @Modifying
-    @Query("update DirectMessage m set m.translatedBody=?3, m.targetLanguage=?2 where m.id=?1")
-    int translated(long id,String language,String translated);
+    @Query("update DirectMessage m set m.translatedBody=?3, m.targetLanguage=?2 where m.id=?1 "
+            + "and m.withdrawnAt is null and ((?4 is null and m.editedAt is null) or m.editedAt=?4)")
+    int translated(long id,String language,String translated,Instant expectedEdit);
+
+    /** Photos à vue unique dont le contenu doit être effacé : ouvertes depuis la reprise, ou jamais ouvertes et expirées. */
+    @Query("""
+        select m from DirectMessage m where m.kind='ONCE' and m.body like '/api/media/%'
+          and ((m.openedAt is not null and m.openedAt < :opened) or (m.openedAt is null and m.sentAt < :sent))
+        """)
+    List<DirectMessage> spentOnce(Instant opened, Instant sent);
+
+    @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from DirectMessage m where m.id=:id and ((m.sender=:me and m.recipient=:peer) "
+            + "or (m.recipient=:me and m.sender=:peer))")
+    java.util.Optional<DirectMessage> lockPair(long me, long peer, long id);
+
+    @Query("""
+        select m from DirectMessage m where m.id in :ids and (m.withdrawnAt is null or m.kind='WITHDRAWN') and
+          ((m.sender=:me and m.recipient=:peer and m.senderHiddenAt is null)
+          or (m.sender=:peer and m.recipient=:me and m.recipientHiddenAt is null))
+        """)
+    List<DirectMessage> visible(long me, long peer, List<Long> ids);
+
+    @Query("""
+        select count(m) from DirectMessage m where m.kind in ('PHOTO','GIF','VOICE')
+          and m.body=:path and m.withdrawnAt is null and
+          ((m.sender=:me and m.recipient=:peer and m.senderHiddenAt is null)
+          or (m.sender=:peer and m.recipient=:me and m.recipientHiddenAt is null))
+        """)
+    long visibleMedia(long me, long peer, String path);
+
+    @Modifying
+    @Query("update DirectMessage m set m.senderHiddenAt=:now where m.sender=:me and m.recipient=:peer "
+            + "and m.id<=:through and m.senderHiddenAt is null")
+    int clearSent(long me, long peer, long through, Instant now);
+
+    @Modifying
+    @Query("update DirectMessage m set m.recipientHiddenAt=:now where m.sender=:peer and m.recipient=:me "
+            + "and m.id<=:through and m.recipientHiddenAt is null")
+    int clearReceived(long me, long peer, long through, Instant now);
 }

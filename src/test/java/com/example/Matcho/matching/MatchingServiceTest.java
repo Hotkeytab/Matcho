@@ -97,7 +97,8 @@ class MatchingServiceTest {
     }
 
     @Test void directCallKeepsSignalsUntilTheInviteeAttaches() {
-        var call = service.direct(101,102);
+        var call = service.direct(101,102,false);
+        assertFalse(call.voice());
         var offer = new MatchingService.Signal(MatchingService.Kind.OFFER, "first");
         service.send(101,call.room(),offer);
         var received = new java.util.ArrayList<MatchingService.Event>();
@@ -111,6 +112,20 @@ class MatchingServiceTest {
         assertEquals("ENDED",received.get(2).type());
         assertFalse(service.paired(101,102));
         assertThrows(ResponseStatusException.class, () -> service.send(101,call.room(),offer));
+    }
+
+    @Test void voiceCallIsSharedByBothSidesAndCameraSignalsAreChecked() {
+        var call = service.direct(201,202,true);
+        assertTrue(call.voice());
+        var received = new java.util.ArrayList<MatchingService.Event>();
+        service.attach(201,call.room(),received::add);
+        assertTrue(received.get(0).match().voice());
+        var on = new MatchingService.Signal(MatchingService.Kind.CAMERA, "on");
+        service.send(202,call.room(),on);
+        assertEquals(on,received.get(1).signal());
+        service.send(202,call.room(),new MatchingService.Signal(MatchingService.Kind.CAMERA, "off"));
+        assertThrows(ResponseStatusException.class, () -> service.send(202,call.room(),new MatchingService.Signal(MatchingService.Kind.CAMERA, "maybe")));
+        service.exclude(201,202);
     }
 
     @Test void bothFiltersMustAcceptTheOtherMember() {

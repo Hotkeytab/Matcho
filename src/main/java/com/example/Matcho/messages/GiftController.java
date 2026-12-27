@@ -34,8 +34,15 @@ public class GiftController {
         this.outbox=outbox;
         this.contacts=contacts;
         if (star<1 || heart<1) throw new IllegalArgumentException("Invalid gift prices");
-        catalog=Map.of("star",new Gift("star",star,"/api/gifts/star.svg"),
-                       "heart",new Gift("heart",heart,"/api/gifts/heart.svg"));
+        // Ordre d’affichage : du moins cher au plus cher. Chaque identifiant a son SVG dans resources/gifts.
+        var items=new ArrayList<Gift>();
+        for (var entry : List.of(Map.entry("rose",5),Map.entry("star",star),Map.entry("kiss",15),Map.entry("fire",20),
+                Map.entry("heart",heart),Map.entry("diamond",50),Map.entry("crown",100),Map.entry("rocket",200)))
+            items.add(new Gift(entry.getKey(),entry.getValue(),"/api/gifts/"+entry.getKey()+".svg"));
+        items.sort(Comparator.comparingInt(Gift::coins));
+        var ordered=new LinkedHashMap<String,Gift>();
+        items.forEach(g -> ordered.put(g.id(),g));
+        catalog=Collections.unmodifiableMap(ordered);
     }
 
     /**
@@ -80,7 +87,7 @@ public class GiftController {
         var prior=messages.findByGiftReference(ref);
         if (prior.isPresent()) {
             var sent=prior.get();
-            if (sent.getRecipient()!=peer || !sent.getBody().equals(gift)) throw new ResponseStatusException(CONFLICT);
+            if (!sent.visibleTo(me) || sent.getRecipient()!=peer || !sent.getBody().equals(gift)) throw new ResponseStatusException(CONFLICT);
             return sent;
         }
         wallet.animated(me,peer,item.coins(),key,gift);

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Rose qui se balance">
+ <defs>
+  <radialGradient id="petal" cx=".4" cy=".3" r=".8"><stop stop-color="#ff9db8"/><stop offset=".6" stop-color="#ff2d6f"/><stop offset="1" stop-color="#a3104a"/></radialGradient>
+ </defs>
+ <g transform="translate(120 120)">
+  <g><animateTransform attributeName="transform" type="rotate" values="-8;8;-8" dur="2.4s" repeatCount="indefinite"/>
+   <path d="M0 10C4 50 -4 80 0 100" stroke="#3fae6a" stroke-width="7" fill="none" stroke-linecap="round"/>
+   <path d="M2 60Q30 40 40 58Q20 74 2 64Z" fill="#4cc27a"/>
+   <circle r="44" cy="-14" fill="url(#petal)"/>
+   <path d="M-26-20Q0-52 26-20Q0-4-26-20Z" fill="#ff6f9a"/>
+   <path d="M-14-16Q0-34 14-16Q0-6-14-16Z" fill="#c8145a"/>
+  </g>
+ </g>
+</svg>

@@ -14,6 +14,17 @@ import org.springframework.web.server.ResponseStatusException;
 public class CurrentUser {
     private final UserRepository users;
 
+    public void requireSelfie(Principal principal) {
+        var user = principal == null ? null : users.findByUsername(principal.getName());
+        if (user == null || !user.selfiePassed()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    }
+
+    public void resetSelfie(Principal principal) {
+        var account = users.lockForSelfie(principal.getName()).orElseThrow();
+        account.resetSelfie();
+        account.publishCard(false);
+    }
+
     /**
      * Résout le titulaire depuis le dépôt des comptes.
      * @param users accès aux comptes actifs
@@ -38,7 +49,7 @@ public class CurrentUser {
      * @param user compte dont les droits vidéo sont vérifiés
      */
     public static void requireEligible(com.example.Matcho.User.model.User user) {
-        if (user == null || !"active".equalsIgnoreCase(user.getStatus()) || !user.isEmailVerified() || user.getDateOfBirth() == null ||
+        if (user == null || !"active".equalsIgnoreCase(user.getStatus()) || !user.selfiePassed() || !user.isEmailVerified() || user.getDateOfBirth() == null ||
                 user.getDateOfBirth().plusYears(18).isAfter(java.time.LocalDate.now(java.time.ZoneOffset.UTC)))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
     }

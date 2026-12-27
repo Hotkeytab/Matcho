@@ -24,7 +24,10 @@ import static org.springframework.http.HttpStatus.*;
 public class EmailProof {
     enum Purpose { VERIFY, ADMIN, RESET }
 
-    boolean available() { return mail.getIfAvailable() != null && !sender.isBlank(); }
+    /** Vrai si un code peut être remis : par SMTP, ou dans la console en mode développement. */
+    boolean available() { return smtp() || devLog; }
+
+    private boolean smtp() { return mail.getIfAvailable() != null && !sender.isBlank(); }
 
     void invalidate(User user) {
         pending.keySet().removeIf(k -> k.account() == user.getId());
@@ -35,12 +38,22 @@ public class EmailProof {
     private final ObjectProvider<JavaMailSender> mail;
     private final RateLimits limits;
     private final String sender;
+    private final boolean devLog;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(EmailProof.class);
 
+    /**
+     * @param devLog matcho.mail.dev-log : sans SMTP, écrit le code dans la console au lieu de répondre
+     *               503. Réservé au développement local, ne jamais activer en production.
+     */
     EmailProof(ObjectProvider<JavaMailSender> mail, RateLimits limits,
-               @Value("${matcho.mail.from:}") String sender) {
+               @Value("${matcho.mail.from:}") String sender,
+               @Value("${matcho.mail.dev-log:false}") boolean devLog) {
         this.mail = mail;
         this.limits = limits;
         this.sender = sender;
+        this.devLog = devLog;
+        if (devLog) log.warn("matcho.mail.dev-log=true : sans SMTP, les codes de confirmation sont écrits dans "
+                + "cette console. Réservé au développement local, à désactiver en production.");
     }
 
     /** Calcule l’empreinte SHA-256 du code UTF-8 pour éviter de conserver le code en clair. */
@@ -61,9 +74,16 @@ public class EmailProof {
      */
     void send(User user, Purpose purpose) {
         limits.check(RateLimits.Action.EMAIL, String.valueOf(user.getId()));
-        var transport = mail.getIfAvailable();
-        if (transport == null || sender.isBlank()) throw new ResponseStatusException(SERVICE_UNAVAILABLE);
         String code = UUID.randomUUID().toString();
+        var transport = mail.getIfAvailable();
+        if (transport == null || sender.isBlank()) {
+            if (!devLog) throw new ResponseStatusException(SERVICE_UNAVAILABLE);
+            // Mode développement : le code n’est envoyé à personne, il est affiché dans la console du serveur.
+            log.warn("[DEV] Code {} pour le compte {} ({}) : {}", purpose, user.getId(), user.getUsername(), code);
+            pending.put(new Key(user.getId(), user.getEmail(), purpose),
+                    new Challenge(digest(code), Instant.now().plusSeconds(600)));
+            return;
+        }
         var message = new SimpleMailMessage();
         message.setFrom(sender);
         message.setTo(user.getEmail());

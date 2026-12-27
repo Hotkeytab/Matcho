@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Flamme">
+ <defs><linearGradient id="flame" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#ff3d00"/><stop offset=".6" stop-color="#ff9100"/><stop offset="1" stop-color="#ffd54f"/></linearGradient></defs>
+ <g transform="translate(120 140)">
+  <g><animateTransform attributeName="transform" type="scale" values="1 1;0.94 1.1;1.04 0.96;1 1" dur="0.9s" repeatCount="indefinite"/>
+   <path d="M0 70C-50 70-70 30-50-10C-40-30-20-40-20-80C10-60 20-40 16-20C30-30 34-44 34-56C60-20 60 70 0 70Z" fill="url(#flame)"/>
+   <path d="M0 64C-22 64-30 44-20 24C-14 12-4 6-4-14C12-2 18 14 14 30C24 24 26 16 26 8C38 30 30 64 0 64Z" fill="#ffe082"/>
+  </g>
+ </g>
+</svg>

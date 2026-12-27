@@ -28,7 +28,7 @@ class Encounter {
         directCall=direct;
     }
 
-    EncounterController.Entry view(boolean friend) {
-        return new EncounterController.Entry(room,peerId,startedAt,directCall,liked,favorite,friend);
+    EncounterController.Entry view(boolean friend, boolean matched) {
+        return new EncounterController.Entry(room,peerId,startedAt,directCall,liked,favorite,friend,matched);
     }
 }

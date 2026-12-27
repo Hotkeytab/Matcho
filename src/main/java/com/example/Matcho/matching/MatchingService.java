@@ -18,7 +18,10 @@ public class MatchingService {
      * Vue d’un participant. Les deux pairs partagent la salle et seul l’initiateur prépare l’offre
      * WebRTC.
      */
-    public record Match(UUID room, long peer, boolean initiator) {}
+    public record Match(UUID room, long peer, boolean initiator, boolean voice) {
+        /** Rencontre ou appel vidéo. */
+        public Match(UUID room, long peer, boolean initiator) { this(room, peer, initiator, false); }
+    }
 
     /**
      * Données éphémères de négociation ou de texte destinées uniquement au partenaire de la salle
@@ -33,6 +36,9 @@ public class MatchingService {
         ANSWER,
         /** Candidat réseau de la négociation WebRTC. */
         ICE,
+        CAPTURE,
+        /** Caméra allumée (« on ») ou éteinte (« off ») pendant un appel entre amis. */
+        CAMERA,
         /** Texte éphémère limité à la salle active. */
         TEXT
     }
@@ -93,6 +99,12 @@ public class MatchingService {
         return presence.containsKey(id) || reporting.contains(id);
     }
 
+    synchronized Optional<Long> peerInRoom(long id, UUID room) {
+        expire();
+        Match match = calls.get(id);
+        return match != null && match.room().equals(room) ? Optional.of(match.peer()) : Optional.empty();
+    }
+
     synchronized Match active(long id) {
         expire();
         var match=calls.get(id);
@@ -106,17 +118,18 @@ public class MatchingService {
      *
      * @param caller identifiant de l’appelant
      * @param recipient identifiant du destinataire
+     * @param voice vrai pour un appel vocal
      * @return vue de la salle pour le destinataire
      */
-    Match direct(long caller,long recipient) {
+    Match direct(long caller,long recipient,boolean voice) {
         Match result;
         synchronized (this) {
             if (caller==recipient || busy(caller) || busy(recipient)) throw new ResponseStatusException(CONFLICT);
             UUID room=UUID.randomUUID();
             touch(caller);
             touch(recipient);
-            start(caller,new Match(room,recipient,true));
-            result=new Match(room,caller,false);
+            start(caller,new Match(room,recipient,true,voice));
+            result=new Match(room,caller,false,voice);
             start(recipient,result);
         }
         remember(recipient,result,true);
@@ -417,6 +430,12 @@ public class MatchingService {
         if (signal == null || signal.kind() == null || signal.data() == null || signal.data().isBlank()
                 || signal.data().length() > (signal.kind() == Kind.TEXT ? 2000 : 32768))
             throw new ResponseStatusException(BAD_REQUEST);
+        if (signal.kind() == Kind.CAPTURE && !"1".equals(signal.data()))
+            throw new ResponseStatusException(BAD_REQUEST);
+        if (signal.kind() == Kind.CAMERA && !"on".equals(signal.data()) && !"off".equals(signal.data()))
+            throw new ResponseStatusException(BAD_REQUEST);
+        if (signal.kind() == Kind.TEXT)
+            signal = new Signal(Kind.TEXT, com.example.Matcho.messages.MessageController.cleanText(signal.data()));
         Channel channel = channels.get(peer);
         if (channel != null) {
             if (!channel.offer(new Event("SIGNAL", room, null, signal)))

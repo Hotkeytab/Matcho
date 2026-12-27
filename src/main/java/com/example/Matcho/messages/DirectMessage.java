@@ -8,7 +8,10 @@ import java.time.Instant;
  * pas marqué comme lu.
  */
 @Entity
+@org.hibernate.annotations.DynamicUpdate
+@org.hibernate.annotations.SQLRestriction("(expires_at is null or expires_at > current_timestamp)")
 @Table(name = "direct_messages", indexes = {
+    @Index(columnList = "expires_at"),
     @Index(columnList = "sender,recipient,id"),
     @Index(columnList = "recipient,sender,id")
 })
@@ -20,6 +23,11 @@ public class DirectMessage {
     @Column(nullable = false, length = 2000)
     private String body;
     private Instant sentAt;
+    private Instant expiresAt;
+    private Long replyTo;
+    public Instant getExpiresAt() { return expiresAt; }
+    public Long getReplyTo() { return replyTo; }
+    void replyTo(Long id) { replyTo=id; }
     private Instant readAt;
     private String kind;
     @Column(unique=true)
@@ -27,14 +35,85 @@ public class DirectMessage {
     @Column(length=8000)
     private String translatedBody;
     private String targetLanguage;
+    private Instant editedAt;
+    private Instant senderHiddenAt;
+    private Instant recipientHiddenAt;
+    private Instant withdrawnAt;
+    /** Photo à vue unique : instant de la première ouverture par le destinataire. */
+    private Instant openedAt;
+
+    /** Durée de vie d'une photo à vue unique jamais ouverte. */
+    public static final java.time.Duration ONCE_LIFETIME = java.time.Duration.ofDays(7);
+    /** Reprise tolérée après l'ouverture (coupure réseau pendant le téléchargement). */
+    public static final java.time.Duration ONCE_RETRY = java.time.Duration.ofSeconds(60);
+
+    public boolean once() { return "ONCE".equals(kind); }
+    public boolean visibleFor(long member) { return visibleTo(member); }
+    public Instant getOpenedAt() { return openedAt; }
+
+    /** Première ouverture : vaut aussi lecture. */
+    public void open(Instant now) {
+        if (openedAt == null) openedAt = now;
+        if (readAt == null) readAt = now;
+    }
+
+    /** Le contenu a été effacé du serveur ; le message garde seulement son état. */
+    public void purge() { body = ""; }
+
+    /** READY, OPENED ou EXPIRED pour une photo à vue unique, null sinon. */
+    String onceState(Instant now) {
+        if (!once()) return null;
+        if (openedAt != null) return "OPENED";
+        if (body.isEmpty() || (sentAt != null && now.isAfter(sentAt.plus(ONCE_LIFETIME)))) return "EXPIRED";
+        return "READY";
+    }
+
+    boolean visibleTo(long member) {
+        return withdrawnAt == null && ((sender == member && senderHiddenAt == null)
+                || (recipient == member && recipientHiddenAt == null));
+    }
+
+    boolean withdrawn() { return withdrawnAt != null; }
+
+    void hide(long member, Instant now) {
+        if (member == sender && senderHiddenAt == null) senderHiddenAt = now;
+        if (member == recipient && recipientHiddenAt == null) recipientHiddenAt = now;
+    }
+
+    void edit(String text, Instant now) {
+        body = text;
+        editedAt = now;
+        translatedBody = null;
+        targetLanguage = null;
+    }
+
+    void withdraw(Instant now) {
+        withdrawnAt = now;
+        kind = "WITHDRAWN";
+        editedAt = now;
+        body = "";
+        translatedBody = null;
+        targetLanguage = null;
+    }
+
+    public Instant getEditedAt() { return editedAt; }
 
     /** Projection de lecture qui réserve la traduction au destinataire. */
     public record View(Long id,long sender,long recipient,String body,Instant sentAt,Instant readAt,
-                       String kind,String translation,String language) {}
+                       String kind,String translation,String language,String clientId,Instant editedAt,
+                       java.util.List<MessageReaction.View> reactions, boolean canReact, String once, Long replyTo, Instant expiresAt) {}
 
-    View view(long member) {
-        return new View(id,sender,recipient,body,sentAt,readAt,getKind(),
-                member==recipient?translatedBody:null,member==recipient?targetLanguage:null);
+    View view(long member) { return view(member, java.util.List.of(), false); }
+
+    /** Vue avec les réactions des deux participants (chargées par lot par l'appelant). */
+    View view(long member, java.util.List<MessageReaction.View> reactions, boolean canReact) {
+        if (withdrawn()) return new View(id, sender, recipient, "", sentAt, readAt,
+                "WITHDRAWN", null, null, null, editedAt, java.util.List.of(), false, null, null, expiresAt);
+        // Le lien d'une photo à vue unique n'est jamais exposé : elle ne s'obtient que par /open.
+        return new View(id,sender,recipient,once() ? "" : body,sentAt,readAt,getKind(),
+                member==recipient?translatedBody:null,member==recipient?targetLanguage:null,
+                member==sender && giftReference!=null ? giftReference.substring(giftReference.lastIndexOf(':')+1) : null,
+                editedAt,reactions,canReact,onceState(Instant.now()),replyTo,expiresAt);
     }
 
     /**
@@ -54,6 +133,8 @@ public class DirectMessage {
         this.recipient = recipient;
         this.body = body;
         sentAt = Instant.now();
+        if (java.util.Set.of("TEXT","PHOTO","GIF","VOICE","ONCE").contains(getKind()))
+            expiresAt=sentAt.plusSeconds(86400);
     }
 
     /** @return identifiant technique attribué lors de la persistance */

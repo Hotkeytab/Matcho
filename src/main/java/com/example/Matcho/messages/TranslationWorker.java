@@ -39,13 +39,13 @@ class TranslationWorker {
     private void translate(long id) {
         try {
             var message=messages.findById(id).orElse(null);
-            if (message==null || !"TEXT".equals(message.getKind())) return;
+            if (message==null || message.withdrawn() || !"TEXT".equals(message.getKind())) return;
             long from=message.getSender(), to=message.getRecipient();
             var target=settings.settings(to);
             if (!target.translation() || !settings.settings(from).translation() || messages.permitted(from,to)==0) return;
             var translated=translator.translate(message.getBody(),target.language());
             if (translated!=null && target.equals(settings.settings(to)) && settings.settings(from).translation()
-                    && messages.translated(id,target.language(),translated)==1) inbox.alert(to,"translation");
+                    && messages.translated(id,target.language(),translated,message.getEditedAt())==1) inbox.alert(to,"translation");
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
         } catch (IOException | RuntimeException failure) {

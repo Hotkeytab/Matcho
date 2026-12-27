@@ -44,11 +44,11 @@ public class ModerationController {
     }
 
     /**
-     * Signale et bloque un compte par ID et motif JSON, y compris hors appel. Retourne 204.
+     * Enregistre le signalement sans modifier les contacts ni les blocages. Retourne 204.
      *
      * @param principal identité authentifiée par Spring Security
      * @param peer identifiant de l’autre compte
-     * @param body décision de suspension ou de réactivation et motif
+     * @param body motif du signalement
      */
     @PostMapping("/moderation/{peer}/reports")
     @ResponseStatus(NO_CONTENT)

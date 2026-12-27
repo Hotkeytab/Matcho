@@ -34,6 +34,48 @@ public class MediaCodec {
         }
     }
 
+    /**
+     * GIF animé conservé tel quel après décodage complet de chaque image : 6 Mio, 1024 px de côté,
+     * 300 images et 120 millions de pixels cumulés au maximum (protection contre les bombes de décompression).
+     *
+     * @param file pièce multipart de six Mio au maximum
+     * @return octets d’origine typés image/gif
+     */
+    public Content gif(MultipartFile file) {
+        if (file.isEmpty()) throw new ResponseStatusException(BAD_REQUEST);
+        if (file.getSize()>6L*1024*1024) throw new ResponseStatusException(PAYLOAD_TOO_LARGE);
+        try {
+            byte[] bytes=file.getBytes();
+            String magic=new String(bytes,0,Math.min(6,bytes.length),java.nio.charset.StandardCharsets.US_ASCII);
+            if (!magic.equals("GIF87a") && !magic.equals("GIF89a")) throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE);
+            try (var input=new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
+                var readers=ImageIO.getImageReadersByFormatName("gif");
+                if (!readers.hasNext()) throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE);
+                var reader=readers.next();
+                try {
+                    reader.setInput(input,false,true);
+                    long pixels=0;
+                    int frames=0;
+                    while (true) {
+                        int w, h;
+                        try {
+                            w=reader.getWidth(frames);
+                            h=reader.getHeight(frames);
+                        } catch (IndexOutOfBoundsException end) { break; }
+                        if (w<1 || h<1 || Math.max(w,h)>1024) throw new ResponseStatusException(PAYLOAD_TOO_LARGE);
+                        pixels+=(long)w*h;
+                        if (++frames>300 || pixels>120_000_000L) throw new ResponseStatusException(PAYLOAD_TOO_LARGE);
+                        reader.read(frames-1);
+                    }
+                    if (frames==0) throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE);
+                } finally { reader.dispose(); }
+            }
+            return new Content("image/gif",bytes);
+        } catch (IOException | IllegalArgumentException | IllegalStateException e) {
+            throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE);
+        }
+    }
+
     private Content photo(InputStream source) throws IOException {
         try (source; var input=new MemoryCacheImageInputStream(source)) {
             var readers=ImageIO.getImageReaders(input);
@@ -58,9 +100,19 @@ public class MediaCodec {
                     g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
                     g.drawImage(image,0,0,rgb.getWidth(),rgb.getHeight(),Color.WHITE,null);
                 } finally { g.dispose(); }
-                var bytes=new ByteArrayOutputStream();
-                ImageIO.write(rgb,"jpeg",bytes);
-                return new Content("image/jpeg",bytes.toByteArray());
+                for (int attempt=0;attempt<6;attempt++) {
+                    var bytes=new ByteArrayOutputStream();
+                    ImageIO.write(rgb,"jpeg",bytes);
+                    if (bytes.size()<=300000) return new Content("image/jpeg",bytes.toByteArray());
+                    var smaller=new BufferedImage(Math.max(1,rgb.getWidth()*3/4),Math.max(1,rgb.getHeight()*3/4),BufferedImage.TYPE_INT_RGB);
+                    var draw=smaller.createGraphics();
+                    try {
+                        draw.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                        draw.drawImage(rgb,0,0,smaller.getWidth(),smaller.getHeight(),null);
+                    } finally { draw.dispose(); }
+                    rgb=smaller;
+                }
+                throw new ResponseStatusException(PAYLOAD_TOO_LARGE);
             } finally { reader.dispose(); }
         }
     }

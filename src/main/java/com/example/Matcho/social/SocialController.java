@@ -3,6 +3,7 @@ package com.example.Matcho.social;
 import com.example.Matcho.User.CurrentUser;
 import com.example.Matcho.matching.MatchingService;
 import java.security.Principal;
+import org.springframework.http.ResponseEntity;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -80,6 +81,11 @@ public class SocialController {
     @GetMapping("/blocks")
     public List<Long> blocks(Principal principal) { return blocks.mine(users.id(principal)); }
 
+    @GetMapping("/blocks/profiles")
+    public List<Blocks.BlockedProfile> blockedProfiles(Principal principal) {
+        return blocks.profiles(users.id(principal));
+    }
+
     /**
      * Bloque un compte et termine sa rencontre éventuelle avec le titulaire.
      *
@@ -87,11 +93,12 @@ public class SocialController {
      * @param peer identifiant de l’autre membre
      */
     @PutMapping("/blocks/{peer}")
-    @ResponseStatus(NO_CONTENT)
-    public void block(Principal principal,@PathVariable long peer) {
+    public ResponseEntity<Void> block(Principal principal,@PathVariable long peer) {
         long id=users.id(principal);
-        contacts.block(id,peer);
+        long seconds = contacts.block(id,peer);
+        if (seconds > 0) return ResponseEntity.status(CONFLICT).header("Retry-After", Long.toString(seconds)).build();
         matches.exclude(id,peer);
+        return ResponseEntity.noContent().build();
     }
 
     /**
@@ -103,7 +110,7 @@ public class SocialController {
     @DeleteMapping("/blocks/{peer}")
     @ResponseStatus(NO_CONTENT)
     public void unblock(Principal principal,@PathVariable long peer) {
-        blocks.deleteById(users.id(principal) + ":" + peer);
+        contacts.unblock(users.id(principal), peer);
     }
 
     /**

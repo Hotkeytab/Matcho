@@ -34,6 +34,63 @@ public class User {
     @Column(nullable = false, unique = true)
     private String username;
 
+    @Column(unique = true, length = 12)
+    @com.fasterxml.jackson.annotation.JsonIgnore private String matchoCode;
+    @com.fasterxml.jackson.annotation.JsonIgnore private Boolean cardPublished;
+    private static final java.security.SecureRandom CODE_RANDOM = new java.security.SecureRandom();
+
+    @PrePersist
+    public void assignMatchoCode() {
+        if (matchoCode != null) return;
+        String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        StringBuilder code = new StringBuilder(12);
+        for (int i = 0; i < 12; i++) code.append(alphabet.charAt(CODE_RANDOM.nextInt(alphabet.length())));
+        matchoCode = code.toString();
+    }
+
+    public String matchoCode() { return matchoCode; }
+    public boolean cardPublished() { return Boolean.TRUE.equals(cardPublished); }
+    public void publishCard(boolean publish) { cardPublished = publish; }
+
+    @com.fasterxml.jackson.annotation.JsonIgnore private java.time.Instant selfiePassedAt;
+    @com.fasterxml.jackson.annotation.JsonIgnore private String selfieNonce;
+    @com.fasterxml.jackson.annotation.JsonIgnore private String selfieMoves;
+    @com.fasterxml.jackson.annotation.JsonIgnore private Long selfieExpiry;
+    @com.fasterxml.jackson.annotation.JsonIgnore private Long selfieIssued;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore private java.time.Instant photoMatchedAt;
+
+    public boolean photoMatched() { return selfiePassed() && photoMatchedAt != null; }
+    public void removePhotoBadge() {
+        photoMatchedAt = null;
+        beginStep(null, null, null, null);
+    }
+    public void completePhotoMatch() {
+        completeSelfie();
+        photoMatchedAt = selfiePassedAt;
+    }
+
+    public boolean selfiePassed() { return selfiePassedAt != null; }
+    public String selfieNonce() { return selfieNonce; }
+    public String selfieMoves() { return selfieMoves; }
+    public Long selfieExpiry() { return selfieExpiry; }
+    public Long selfieIssued() { return selfieIssued; }
+    public void beginStep(String nonce, String moves, Long expiry, Long issued) {
+        selfieNonce = nonce;
+        selfieMoves = moves;
+        selfieExpiry = expiry;
+        selfieIssued = issued;
+    }
+    public void resetSelfie() {
+        photoMatchedAt = null;
+        selfiePassedAt = null;
+        beginStep(null, null, null, null);
+    }
+    public void completeSelfie() {
+        resetSelfie();
+        selfiePassedAt = java.time.Instant.now();
+    }
+
     @Column(nullable = false)
     @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
     private String password;
@@ -87,6 +144,16 @@ public class User {
 
     /** Marque l’adresse comme confirmée après consommation du code personnel par le contrôleur. */
     public void confirmEmail() { emailVerified = true; }
+
+    /** Identifiant stable du compte Google lié (claim « sub »), jamais exposé. */
+    @Column(unique = true, length = 64)
+    @com.fasterxml.jackson.annotation.JsonIgnore private String googleSubject;
+
+    /** @return identifiant Google lié, ou null */
+    public String getGoogleSubject() { return googleSubject; }
+
+    /** @param subject identifiant Google vérifié à lier au compte */
+    public void linkGoogle(String subject) { googleSubject = subject; }
 
     @ManyToOne
     @JoinColumn(name = "role_id", nullable = false)

@@ -1,10 +1,11 @@
 package com.example.Matcho.social;
 
 import com.example.Matcho.User.model.User;
-import com.example.Matcho.matching.Incidents;
 import com.example.Matcho.messages.MessageRepository;
 import jakarta.persistence.*;
 import java.util.*;
+import java.time.Instant;
+import java.time.Duration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,16 +26,14 @@ public class Contacts {
     private final EntityManager db;
     private final JdbcTemplate sql;
     private final Blocks blocks;
-    private final Incidents incidents;
     private final MessageRepository messages;
 
-    Contacts(EntityManager db, JdbcTemplate sql, Blocks blocks, Incidents incidents, MessageRepository messages,
+    Contacts(EntityManager db, JdbcTemplate sql, Blocks blocks, MessageRepository messages,
              org.springframework.context.ApplicationEventPublisher events) {
         this.events=events;
         this.db=db;
         this.sql=sql;
         this.blocks=blocks;
-        this.incidents=incidents;
         this.messages=messages;
     }
 
@@ -49,14 +48,14 @@ public class Contacts {
     }
 
     /**
-     * Vérifie les signalements et les blocages dans les deux sens.
+     * Vérifie les blocages dans les deux sens.
      *
      * @param me identifiant du titulaire
      * @param peer identifiant de l’autre membre
      * @return ensemble des exclusions réciproques
      */
     public boolean excluded(long me, long peer) {
-        return blocks.excluded(me).contains(peer) || incidents.excluded(me).contains(peer);
+        return blocks.excluded(me).contains(peer);
     }
 
     private void lock(long me, long peer) {
@@ -76,8 +75,7 @@ public class Contacts {
     public Lists lists(long me) {
         Set<Long> sent = new HashSet<>(sql.queryForList("select friend_id from friendships where user_id=?", Long.class, me));
         Set<Long> received = new HashSet<>(sql.queryForList("select user_id from friendships where friend_id=?", Long.class, me));
-        Set<Long> denied = new HashSet<>(blocks.excluded(me));
-        denied.addAll(incidents.excluded(me));
+        var denied = blocks.excluded(me);
         sent.removeAll(denied);
         received.removeAll(denied);
         Set<Long> friends = new HashSet<>(sent);
@@ -85,6 +83,15 @@ public class Contacts {
         sent.removeAll(friends);
         received.removeAll(friends);
         return new Lists(received,sent,friends);
+    }
+
+    /** Relations réciproques brutes. Le Matching exclut les blocages dans les deux sens séparément. */
+    public Set<Long> mutualIds(long me) {
+        return new HashSet<>(sql.queryForList("""
+            select f.friend_id from friendships f join friendships r
+                on r.user_id=f.friend_id and r.friend_id=f.user_id
+            where f.user_id=?
+            """, Long.class, me));
     }
 
     private void add(long me, long peer) {
@@ -163,11 +170,23 @@ public class Contacts {
      * @param id identifiant du compte supprimé
      */
     public void forget(long id) {
+        sql.update("delete from compliment_progress where sender=? or recipient=?", id,id);
+        sql.update("delete from astral_compliments where sender=? or recipient=?", id,id);
+        sql.update("delete from astral_movements where owner=?", id);
+        sql.update("delete from astral_accounts where owner=?", id);
+        sql.update("delete from gallery_photo_reports where owner=?", id);
+        // Conserver les motifs en attente sans conserver le compte du déclarant supprimé.
+        sql.update("update gallery_photo_reports set reporter=-id where reporter=?", id);
+        sql.update("delete from media_usage where account=?", id);
+        sql.update("delete from gallery_photos where owner=?", id);
+        sql.update("delete from card_actions where actor=? or peer=?", id, id);
         sql.update("delete from friendships where user_id=? or friend_id=?", id, id);
         sql.update("delete from room_users where user_id=?", id);
     }
 
     private void unlink(long a,long b) {
+        sql.update("delete from astral_compliments where (sender=? and recipient=?) or (sender=? and recipient=?)",a,b,b,a);
+        sql.update("delete from card_actions where (actor=? and peer=?) or (actor=? and peer=?)",a,b,b,a);
         sql.update("delete from friendships where (user_id=? and friend_id=?) or (user_id=? and friend_id=?)",a,b,b,a);
     }
 
@@ -177,9 +196,29 @@ public class Contacts {
      * @param me identifiant du titulaire
      * @param peer identifiant de l’autre membre
      */
-    public void block(long me, long peer) {
+    public long block(long me, long peer) {
         lock(me,peer);
+        var cooldown = db.find(BlockCooldown.class, me + ":" + peer, LockModeType.PESSIMISTIC_WRITE);
+        if (cooldown != null) {
+            var remaining = Duration.between(Instant.now(), cooldown.availableAt);
+            if (!remaining.isNegative() && !remaining.isZero()) return remaining.getSeconds() + (remaining.getNano() == 0 ? 0 : 1);
+            db.remove(cooldown);
+        }
         blocks.save(new MemberBlock(me,peer));
         unlink(me,peer);
+        return 0;
+    }
+
+    /** Un deuxième DELETE, notamment après une coupure, ne prolonge jamais le délai. */
+    public void unblock(long me, long peer) {
+        String key = me + ":" + peer;
+        if (me == peer) throw new ResponseStatusException(BAD_REQUEST);
+        // Un ancien profil supprimé peut encore figurer dans la liste.
+        for (long id : new long[]{Math.min(me,peer), Math.max(me,peer)})
+            db.find(User.class, id, LockModeType.PESSIMISTIC_WRITE);
+        var block = db.find(MemberBlock.class, key, LockModeType.PESSIMISTIC_WRITE);
+        if (block == null) return;
+        db.remove(block);
+        db.merge(new BlockCooldown(key, Instant.now()));
     }
 }

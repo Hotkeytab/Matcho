@@ -31,7 +31,7 @@ public class MemberController {
     public record Me(long id, String username, String email, boolean emailVerified, String firstName,
                      String lastName, String gender, String country, LocalDate dateOfBirth, Integer age,
                      String phoneNumber, int coins, String role, boolean videoAllowed, Long profileId,
-                     String bio, String photoUrl) {}
+                     String bio, String photoUrl, boolean selfiePassed, boolean photoMatched, String matchoCode) {}
 
     private final CurrentUser current;
     private final UserRepository users;
@@ -66,7 +66,7 @@ public class MemberController {
                 user.getLastName(), user.getGender(), user.getCountry(), user.getDateOfBirth(),
                 Members.age(user.getDateOfBirth()), user.getPhoneNumber(), user.getCoins(), user.getRole().getName(),
                 video, profile == null ? null : profile.getId(), profile == null ? null : profile.getBio(),
-                profile == null || profile.getPhoto() == null ? null : "/api/photo/" + user.getId());
+                profile == null || profile.getPhoto() == null ? null : "/api/photo/" + user.getId(), user.selfiePassed(), user.photoMatched(), user.matchoCode());
     }
 
     /**

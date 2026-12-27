@@ -15,6 +15,8 @@ public class LocalTranslator {
     private final ObjectMapper json;
     private final HttpClient client;
     private final boolean enabled;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private LanguageCache cache;
 
     @org.springframework.beans.factory.annotation.Autowired
     LocalTranslator(ObjectMapper json, @org.springframework.beans.factory.annotation.Value("${matcho.translation.enabled:false}") boolean enabled) {
@@ -30,13 +32,17 @@ public class LocalTranslator {
     }
 
     private boolean supports(String language) throws IOException,InterruptedException {
+        if (cache!=null && cache.contains(language)) return true;
         var query=HttpRequest.newBuilder(ENDPOINT.resolve("/languages")).timeout(Duration.ofSeconds(2)).GET().build();
         var result=client.send(query,HttpResponse.BodyHandlers.ofString());
         if (result.statusCode()!=200) return false;
         var languages=json.readTree(result.body());
         if (languages==null || !languages.isArray()) return false;
         for (var entry:languages) {
-            if (language.equals(entry.path("code").asText()) && entry.path("targets").isArray()) return true;
+            if (language.equals(entry.path("code").asText()) && entry.path("targets").isArray()) {
+                if (cache!=null) cache.remember(language);
+                return true;
+            }
         }
         return false;
     }

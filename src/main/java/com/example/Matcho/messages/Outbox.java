@@ -1,4 +1,6 @@
 package com.example.Matcho.messages;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import com.example.Matcho.social.Contacts;
 import org.springframework.context.ApplicationEventPublisher;
@@ -11,14 +13,30 @@ public class Outbox {
     private final MessageRepository messages;
     private final ApplicationEventPublisher events;
     private final Contacts contacts;
+    private final com.example.Matcho.astral.ComplimentProgress progress;
     private final com.example.Matcho.social.PreferenceStore settings;
 
     Outbox(MessageRepository messages, ApplicationEventPublisher events, Contacts contacts,
-           com.example.Matcho.social.PreferenceStore settings) {
+           com.example.Matcho.social.PreferenceStore settings,
+           com.example.Matcho.astral.ComplimentProgress progress) {
+        this.progress=progress;
         this.settings=settings;
         this.messages=messages;
         this.events=events;
         this.contacts=contacts;
+    }
+
+    // Réutilise l'index unique existant, dans un espace distinct des références de cadeaux.
+    public static String clientReference(long sender, java.util.UUID key) {
+        return key == null ? null : "msg:" + sender + ":" + key;
+    }
+
+    public DirectMessage previous(String ref, long peer, String kind) {
+        if (ref == null) return null;
+        var message = messages.findByGiftReference(ref).orElse(null);
+        if (message != null && (!message.visibleTo(message.getSender()) || message.getRecipient() != peer || !kind.equals(message.getKind())))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT);
+        return message;
     }
 
     /**
@@ -33,9 +51,21 @@ public class Outbox {
      */
     @Transactional
     public DirectMessage publish(long me,long peer,String kind,String body,String reference) {
+        return publish(me,peer,kind,body,reference,null);
+    }
+
+    @Transactional
+    public DirectMessage publish(long me,long peer,String kind,String body,String reference,Long replyTo) {
         contacts.requireFriends(me,peer);
-        var saved=messages.save(new DirectMessage(me,peer,kind,body,reference));
-        events.publishEvent(new MessageController.InboxChanged(peer,saved.getId()));
+        if (replyTo!=null) {
+            var target=messages.lockPair(me,peer,replyTo).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+            if (!target.visibleTo(me)) throw new ResponseStatusException(NOT_FOUND);
+        }
+        progress.record(me,peer,kind);
+        var message=new DirectMessage(me,peer,kind,body,reference);
+        message.replyTo(replyTo);
+        var saved=messages.save(message);
+        events.publishEvent(new MessageController.InboxChanged(peer,saved.getId(),me));
         if ("TEXT".equals(kind) && settings.settings(peer).translation() && settings.settings(me).translation())
             events.publishEvent(new TranslationWorker.Request(saved.getId()));
         return saved;

@@ -163,10 +163,14 @@ public class VideoSocket extends TextWebSocketHandler {
             if (cmd == null || cmd.type() == null) throw new IllegalArgumentException();
             switch (cmd.type()) {
                 case "JOIN", "NEXT" -> limits.check(SEARCH, key);
-                case "SIGNAL" -> limits.check(cmd.signal() != null && cmd.signal().kind() == MatchingService.Kind.TEXT
+                case "SIGNAL" -> limits.check(cmd.signal() != null && (cmd.signal().kind() == MatchingService.Kind.TEXT
+                        || cmd.signal().kind() == MatchingService.Kind.CAPTURE
+                        || cmd.signal().kind() == MatchingService.Kind.CAMERA)
                         ? MESSAGE : SIGNAL, key);
                 case "REPORT" -> limits.check(REPORT, key);
             }
+            if ("JOIN".equals(cmd.type()) || "NEXT".equals(cmd.type()) || "ATTACH".equals(cmd.type()))
+                users.requireVideoAccess(socket.getPrincipal());
             if ("ATTACH".equals(cmd.type())) {
                 matches.attach(client.id,cmd.room(),client);
                 return;

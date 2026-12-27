@@ -21,9 +21,8 @@ import com.example.Matcho.social.Presence;
  * pays et bio. Le nom réel, l’adresse, le téléphone et la date de naissance ne sortent jamais.
  *
  * <p>Une fiche n’est visible que par les personnes déjà en relation : partenaire de l’appel en cours,
- * personne déjà rencontrée, ami, invitation envoyée ou reçue, conversation existante. Un blocage ou un
- * signalement la masque dans les deux sens. Une fiche invisible et un compte absent répondent tous deux
- * 404.
+ * personne déjà rencontrée, ami, invitation envoyée ou reçue, conversation existante. Un blocage
+ * la masque dans les deux sens. Une fiche invisible et un compte absent répondent tous deux 404.
  */
 @Service
 @Transactional(readOnly = true)
@@ -42,7 +41,7 @@ public class Members {
      * @param online présence en ligne, renseignée uniquement pour un ami qui l’affiche, sinon null
      */
     public record Card(long id, String username, Integer age, String gender, String country, String bio,
-                       String photoUrl, boolean friend, Boolean online) {}
+                       String photoUrl, boolean friend, Boolean online, boolean selfiePassed, boolean photoMatched) {}
 
     private final UserRepository users;
     private final ProfileRepository profiles;
@@ -103,7 +102,8 @@ public class Members {
     }
 
     private boolean conversation(long a, long b) {
-        Integer n = sql.queryForObject("select count(*) from direct_messages where (sender=? and recipient=?) or (sender=? and recipient=?)",
+        Integer n = sql.queryForObject("select count(*) from direct_messages where (expires_at is null or expires_at>current_timestamp) and withdrawn_at is null and "
+                + "((sender=? and recipient=? and sender_hidden_at is null) or (sender=? and recipient=? and recipient_hidden_at is null))",
                 Integer.class, a, b, b, a);
         return n != null && n > 0;
     }
@@ -115,6 +115,6 @@ public class Members {
         String photo = hasPhoto && (photoAllowed || friend || viewer == user.getId()) ? "/api/photo/" + user.getId() : null;
         Boolean online = friend && preferences.settings(user.getId()).showPresence() ? presence.online(user.getId()) : null;
         return new Card(user.getId(), user.getUsername(), age(user.getDateOfBirth()), user.getGender(), user.getCountry(),
-                profile == null ? null : profile.getBio(), photo, friend, online);
+                profile == null ? null : profile.getBio(), photo, friend, online, user.selfiePassed(), user.photoMatched());
     }
 }

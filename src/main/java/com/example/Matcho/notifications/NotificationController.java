@@ -18,11 +18,13 @@ public class NotificationController {
     public record Item(long id,String kind,String resourceId,Instant createdAt,Instant readAt) {}
     /** Compteur global non lu et tranche triée des alertes. */
     public record Page(long unread,List<Item> items) {}
+    private final com.example.Matcho.messages.ConversationMutes mutes;
     private final Notices notices;
     private final CurrentUser users;
     private final PreferenceStore settings;
 
-    NotificationController(Notices notices,CurrentUser users,PreferenceStore settings) {
+    NotificationController(Notices notices,CurrentUser users,PreferenceStore settings, com.example.Matcho.messages.ConversationMutes mutes) {
+        this.mutes = mutes;
         this.notices=notices;
         this.users=users;
         this.settings=settings;
@@ -35,7 +37,27 @@ public class NotificationController {
     // Les événements d’écriture participent à la transaction de la ressource.
     @EventListener
     void message(MessageController.InboxChanged event) {
-        record(event.recipient(),"MESSAGE",String.valueOf(event.messageId()));
+        if (!mutes.existsByOwnerIdAndPeer(event.recipient(), event.sender()))
+            record(event.recipient(),"MESSAGE",String.valueOf(event.messageId()));
+    }
+
+    @EventListener
+    void hidden(com.example.Matcho.messages.MessageActions.Hidden event) {
+        notices.removeHidden(event.member(), event.peer(), event.first(), event.through());
+    }
+
+    @EventListener
+    void capture(com.example.Matcho.messages.MessageActions.Captured event) {
+        record(event.recipient(), "CAPTURE", String.valueOf(event.actor()));
+    }
+
+    // Seulement quand on réagit au message de l'autre (pas au sien), et pas pour un retrait.
+    // resourceId = "membre:message:code" pour afficher « X a réagi ❤️ » sans requête supplémentaire.
+    @EventListener
+    void reaction(com.example.Matcho.messages.ReactionController.ReactionChanged event) {
+        if (event.emoji() != null && event.messageSender() == event.recipient()
+                && !mutes.existsByOwnerIdAndPeer(event.recipient(), event.reactor()))
+            record(event.recipient(),"REACTION",event.reactor()+":"+event.messageId()+":"+event.emoji());
     }
 
     @EventListener

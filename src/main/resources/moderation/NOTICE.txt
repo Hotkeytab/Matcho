@@ -1,0 +1,11 @@
+safety.onnx — filtre de nudité des photos de galerie (analyse dans le serveur, aucun service externe).
+
+Modèle : GantMan nsfw_model, MobileNetV2 140/224, 5 classes (drawings, hentai, neutral, porn, sexy).
+Licence : MIT, voir LICENSE-nsfw_model.txt. https://github.com/GantMan/nsfw_model
+Source : même fichier que l'appli Android (app/src/main/assets/safety.tflite),
+  SHA-256 380f98f7685f9d8a386f8cc595b6dfcb972989aae3d1b8b270d3a4a5b96fab40
+Conversion : tflite2onnx 0.4.1 (Apache-2.0), onnx 1.19.1, le 25/12/2026.
+  Entrée « input » float32 [1,3,224,224] (NCHW, RVB 0..1), sortie « Identity » float32 [1,5].
+SHA-256 safety.onnx : 5f0d36aee8af089a741c748a37096f81e9c9cf8775380e1ca6c6b9c7c52c50a9
+Vérification : 6 entrées déterministes, scores comparés au TFLite exécuté sur Android,
+  écart maximal 1,8e-6 (valeurs de référence dans PhotoScreeningTest).

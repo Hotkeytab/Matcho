@@ -14,6 +14,16 @@ public interface Blocks extends JpaRepository<MemberBlock, String> {
     @Query("select b.targetId from MemberBlock b where b.ownerId=?1")
     List<Long> mine(long id);
 
+    interface BlockedProfile {
+        long getId();
+        String getUsername();
+    }
+
+    /** Aucun accès aux photos privées, à la présence ni aux coordonnées après blocage. */
+    @Query("select b.targetId as id, u.username as username from MemberBlock b "
+            + "left join User u on u.id=b.targetId where b.ownerId=?1 order by u.username, b.targetId")
+    List<BlockedProfile> profiles(long owner);
+
     /**
      * Réunit les blocages émis et reçus.
      *

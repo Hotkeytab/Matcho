@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Bisou">
+ <defs><linearGradient id="lip" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff7aa8"/><stop offset="1" stop-color="#d0105a"/></linearGradient></defs>
+ <g transform="translate(120 120)">
+  <g><animateTransform attributeName="transform" type="scale" values="1;1.15;1" dur="1.2s" repeatCount="indefinite"/>
+   <path d="M-70 0Q-40-40 0-18Q40-40 70 0Q40 10 0 6Q-40 10-70 0Z" fill="url(#lip)"/>
+   <path d="M-70 0Q-40 10 0 6Q40 10 70 0Q40 48 0 46Q-40 48-70 0Z" fill="#e0236a"/>
+   <path d="M-30 22Q0 30 30 22" stroke="#ffc1d6" stroke-width="5" fill="none" stroke-linecap="round"/>
+  </g>
+  <g fill="#ff4f8b"><animateTransform attributeName="transform" type="translate" values="0 0;30 -70" dur="1.6s" repeatCount="indefinite"/>
+   <animate attributeName="opacity" values="1;0" dur="1.6s" repeatCount="indefinite"/>
+   <path d="M40-40c-6-6-18 0-10 10l10 10 10-10c8-10-4-16-10-10Z"/>
+  </g>
+ </g>
+</svg>

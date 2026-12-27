@@ -115,7 +115,13 @@ public class UserController {
         user.setCreatedAt(LocalDateTime.now());
         user.setUpdatedAt(LocalDateTime.now());
 
-        User savedUser = userService.saveUser(user);
+        User savedUser;
+        try {
+            savedUser = userService.saveUser(user);
+        } catch (org.springframework.dao.DataIntegrityViolationException duplicate) {
+            // Pseudonyme, adresse ou téléphone déjà utilisé (contraintes uniques) : 409 au lieu de 500.
+            return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT).build();
+        }
 
         return ResponseEntity.ok(savedUser);
     }
@@ -129,8 +135,12 @@ public class UserController {
      */
     @PutMapping("/{id}")
     public ResponseEntity<User> updateUser(@PathVariable("id") Long id, @RequestBody User userUpdates) {
-        User updatedUser = userService.updateUser(id, userUpdates);
-        return ResponseEntity.ok(updatedUser);
+        try {
+            return ResponseEntity.ok(userService.updateUser(id, userUpdates));
+        } catch (org.springframework.dao.DataIntegrityViolationException duplicate) {
+            // Téléphone déjà utilisé par un autre compte.
+            return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT).build();
+        }
     }
 
     /**

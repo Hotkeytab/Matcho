@@ -67,8 +67,17 @@ public class SecurityConfig {
                 // Le renvoi interne vers /error doit conserver le statut d’origine (400, 404, 409…)
                 // au lieu d’être refusé et transformé en 401. Aucun détail n’est exposé (include-message=never).
                 .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+                // Fin d'un flux SSE (/api/messages/events) : la reprise asynchrone interne ne repasse pas
+                // par le filtre JWT. La requête d'origine a déjà été autorisée ; ce type de dispatch
+                // ne peut pas être déclenché depuis l'extérieur.
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
+                .requestMatchers(request -> request.getLocalPort()==19191
+                    && "127.0.0.1".equals(request.getLocalAddr())
+                    && "127.0.0.1".equals(request.getRemoteAddr())
+                    && "GET".equals(request.getMethod())
+                    && "/actuator/prometheus".equals(request.getRequestURI())).permitAll()
                 .requestMatchers("/api/users/register").permitAll()
-                .requestMatchers("/api/authenticate", "/api/auth/refresh",
+                .requestMatchers("/api/authenticate", "/api/auth/refresh", "/api/auth/google",
                         "/api/auth/password/forgot", "/api/auth/password/reset").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/profiles").authenticated()
                 .requestMatchers("/api/profiles", "/api/profiles/location/**", "/api/profiles/createdAfter/**").hasRole("ADMIN")

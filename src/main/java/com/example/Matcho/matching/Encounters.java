@@ -15,6 +15,15 @@ interface Encounters extends JpaRepository<Encounter,String> {
     /** Vrai si les deux membres se sont déjà rencontrés. */
     boolean existsByMemberIdAndPeerId(long memberId, long peerId);
 
-    /** Vrai si member a déjà aimé peer après une de leurs rencontres. */
-    boolean existsByMemberIdAndPeerIdAndLikedTrue(long memberId, long peerId);
+    @Query("""
+        select e.room from Encounter e, Encounter other
+        where e.memberId=:member and e.room in :rooms and e.liked=true
+          and other.room=e.room and other.memberId=e.peerId and other.liked=true
+        """)
+    java.util.Set<String> matchedRooms(long member, List<String> rooms);
+
+    // Les deux clics simultanés doivent voir le même ordre de verrouillage.
+    @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Encounter e where e.entryId in :keys order by e.entryId")
+    List<Encounter> lockPair(List<String> keys);
 }

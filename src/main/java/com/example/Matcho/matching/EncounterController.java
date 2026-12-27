@@ -17,17 +17,19 @@ import static org.springframework.http.HttpStatus.*;
 public class EncounterController {
     /** Rencontre vue par un seul titulaire. */
     public record Entry(String room, long peer, Instant startedAt, boolean direct, boolean liked, boolean favorite,
-                        boolean friend) {}
+                        boolean friend, boolean matched) {}
     /** Les propriétés absentes ne modifient pas les indicateurs précédents. */
     public record Reaction(Boolean liked, Boolean favorite) {}
     private final Encounters encounters;
     private final CurrentUser users;
     private final Contacts contacts;
+    private final MatchingService matches;
 
-    EncounterController(Encounters encounters, CurrentUser users, Contacts contacts) {
+    EncounterController(Encounters encounters, CurrentUser users, Contacts contacts, MatchingService matches) {
         this.encounters=encounters;
         this.users=users;
         this.contacts=contacts;
+        this.matches=matches;
     }
 
     /**
@@ -45,8 +47,10 @@ public class EncounterController {
         if (page<0 || page>Integer.MAX_VALUE/50) throw new ResponseStatusException(BAD_REQUEST);
         long id=users.id(principal);
         var friends=contacts.lists(id).friends();
-        return encounters.history(id,favorites,likes,PageRequest.of(page,50))
-                .stream().map(e -> e.view(friends.contains(e.peerId))).toList();
+        var entries = encounters.history(id,favorites,likes,PageRequest.of(page,50));
+        if (entries.isEmpty()) return List.of();
+        var matched = encounters.matchedRooms(id, entries.stream().map(e -> e.room).toList());
+        return entries.stream().map(e -> e.view(friends.contains(e.peerId), matched.contains(e.room))).toList();
     }
 
     /**
@@ -63,14 +67,21 @@ public class EncounterController {
     @Transactional
     public Entry react(Principal principal,@PathVariable UUID room,@RequestBody Reaction input) {
         long id=users.id(principal);
-        var encounter=encounters.findById(id+":"+room).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        var peer = matches.peerInRoom(id, room);
+        var pair = encounters.lockPair(List.of(id+":"+room, peer.orElse(id)+":"+room));
+        var encounter = pair.stream().filter(e -> e.memberId == id).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
         if (input.liked()==null && input.favorite()==null) throw new ResponseStatusException(BAD_REQUEST);
         if ((Boolean.TRUE.equals(input.liked()) || Boolean.TRUE.equals(input.favorite()))
                 && contacts.excluded(id,encounter.peerId)) throw new ResponseStatusException(FORBIDDEN);
-        if (input.liked()!=null) encounter.liked=input.liked();
+        if (input.liked()!=null) {
+            if (!input.liked() || encounter.directCall || peer.isEmpty() || matches.peerInRoom(id,room).isEmpty())
+                throw new ResponseStatusException(CONFLICT);
+            encounter.liked=true;
+        }
         if (input.favorite()!=null) encounter.favorite=input.favorite();
-        if (Boolean.TRUE.equals(input.liked()) && encounters.existsByMemberIdAndPeerIdAndLikedTrue(encounter.peerId,id))
-            contacts.match(id,encounter.peerId);
-        return encounter.view(contacts.lists(id).friends().contains(encounter.peerId));
+        boolean matched = encounter.liked && encounters.matchedRooms(id, List.of(room.toString())).contains(encounter.room);
+        if (input.liked()!=null && matched) contacts.match(id,encounter.peerId);
+        return encounter.view(contacts.lists(id).friends().contains(encounter.peerId), matched);
     }
 }

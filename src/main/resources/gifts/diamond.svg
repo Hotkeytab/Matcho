@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Diamant scintillant">
+ <defs><linearGradient id="gem" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b3f0ff"/><stop offset=".5" stop-color="#4fc3f7"/><stop offset="1" stop-color="#7c4dff"/></linearGradient></defs>
+ <g transform="translate(120 120)">
+  <g><animateTransform attributeName="transform" type="rotate" values="-6;6;-6" dur="3s" repeatCount="indefinite"/>
+   <path d="M-60-24L-34-56H34L60-24L0 64Z" fill="url(#gem)" stroke="#e1f5fe" stroke-width="3"/>
+   <path d="M-60-24H60M-34-56L-16-24L0 64M34-56L16-24L0 64M-16-24L0-56L16-24" stroke="#e1f5fe" stroke-width="2" fill="none" opacity=".8"/>
+  </g>
+  <g fill="#fff"><animate attributeName="opacity" values="0;1;0" dur="1.4s" repeatCount="indefinite"/>
+   <path d="M44-60l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z"/>
+  </g>
+ </g>
+</svg>

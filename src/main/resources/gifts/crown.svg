@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Couronne">
+ <defs><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff176"/><stop offset=".5" stop-color="#ffb300"/><stop offset="1" stop-color="#e65100"/></linearGradient></defs>
+ <g transform="translate(120 128)">
+  <g><animateTransform attributeName="transform" type="translate" values="0 0;0 -10;0 0" dur="1.8s" repeatCount="indefinite"/>
+   <path d="M-70 40L-80-40L-36-6L0-60L36-6L80-40L70 40Z" fill="url(#gold)" stroke="#fff3c4" stroke-width="3"/>
+   <rect x="-70" y="40" width="140" height="18" rx="6" fill="#ffa000"/>
+   <circle cy="10" r="10" fill="#ff4078"/><circle cx="-40" cy="18" r="7" fill="#7c4dff"/><circle cx="40" cy="18" r="7" fill="#4fc3f7"/>
+  </g>
+ </g>
+</svg>
