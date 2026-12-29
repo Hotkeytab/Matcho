@@ -52,7 +52,7 @@ public class UserController {
     }
 
     /**
-     * Inscription publique. JSON username, password, email, gender, firstName, lastName, phoneNumber et dateOfBirth facultative. Retourne le compte sans mot de passe ou 400.
+     * Inscription publique. JSON username, password, email, gender, firstName, lastName, phoneNumber et dateOfBirth obligatoire (18 ans révolus). Retourne le compte sans mot de passe ou 400.
      *
      * @param user compte concerné
      * @return compte enregistré ou liste des erreurs de validation
@@ -98,6 +98,9 @@ public class UserController {
         if (user.getPhoneNumber() == null || user.getPhoneNumber().isEmpty()) {
             errors.add("Phone number is required");
         }
+
+        // Winek est réservé aux adultes : date de naissance obligatoire, 18 ans révolus (UTC).
+        if (!com.example.Matcho.User.CurrentUser.adult(user.getDateOfBirth())) errors.add("Adults only");
 
         Role role = roleRepository.findByName("USER");
         if (role == null) errors.add("Default role not found");

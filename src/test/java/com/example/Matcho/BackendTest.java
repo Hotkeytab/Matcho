@@ -50,6 +50,7 @@ class BackendTest {
         user.setPassword("hash");
         user.setRole(role);
         user.setStatus("active");
+        user.setDateOfBirth(java.time.LocalDate.of(1996, 5, 14));
         user.completeSelfie();
         user.setFirstName("Test");
         user.setLastName("User");
@@ -184,6 +185,195 @@ class BackendTest {
         mvc.perform(post("/api/messages/" + b).with(user(name(a))).header("Idempotency-Key",key)
                 .contentType("application/json").content("{\"body\":\"Différent\"}"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void petSignalsReachOnlyTheOtherStreamAfterCommit() throws Exception {
+        long a=account(), b=account();
+        add(a,b); add(b,a);
+        for (long id : new long[]{a,b}) {
+            mvc.perform(post("/api/astral").with(user(name(id))).contentType("application/json")
+                .content("{\"op\":\"visit\"}")).andExpect(status().isOk());
+        }
+        var first=petStream(a);
+        var second=petStream(b);
+        try {
+            mvc.perform(post("/api/astral/gestures/"+b+"/rose").with(user(name(a))))
+                .andExpect(status().isNoContent());
+            mvc.perform(post("/api/astral/gestures/"+a+"/hug").with(user(name(b))))
+                .andExpect(status().isNoContent());
+            String left=first.getResponse().getContentAsString();
+            String right=second.getResponse().getContentAsString();
+            assertTrue(left.contains("event:pet-hug") && left.contains("data:"+b));
+            assertTrue(right.contains("event:pet-rose") && right.contains("data:"+a));
+            assertFalse(left.contains("pet-rose") || right.contains("pet-hug"));
+            jdbc.update("update astral_accounts set last_gesture=null where owner=?",a);
+            mvc.perform(post("/api/astral/gestures/"+b+"/play-rope-42").with(user(name(a))))
+                .andExpect(status().isNoContent());
+            assertTrue(second.getResponse().getContentAsString().contains("event:pet-play-rope-42"));
+            assertFalse(first.getResponse().getContentAsString().contains("play-rope"));
+            mvc.perform(post("/api/astral/gestures/"+b+"/tickle").with(user(name(a))))
+                .andExpect(status().isTooManyRequests());
+            assertFalse(second.getResponse().getContentAsString().contains("pet-tickle"));
+        } finally {
+            first.getRequest().getAsyncContext().complete();
+            second.getRequest().getAsyncContext().complete();
+        }
+    }
+
+    @Test
+    void rpsMovesStaySecretUntilBothPlayed() throws Exception {
+        long a=account(), b=account();
+        add(a,b); add(b,a);
+        for (long id : new long[]{a,b}) {
+            mvc.perform(post("/api/astral").with(user(name(id))).contentType("application/json")
+                .content("{\"op\":\"visit\"}")).andExpect(status().isOk());
+        }
+        var first=petStream(a);
+        var second=petStream(b);
+        try {
+            mvc.perform(post("/api/astral/gestures/"+b+"/move-rps-2").with(user(name(a))))
+                .andExpect(status().isNoContent());
+            String invite=second.getResponse().getContentAsString();
+            assertTrue(invite.contains("event:pet-round-rps") && invite.contains("data:"+a));
+            assertFalse(invite.contains("done-rps") || invite.contains("move-rps"));
+            mvc.perform(post("/api/astral/gestures/"+b+"/move-rps-0").with(user(name(a))))
+                .andExpect(status().isConflict());
+            // Répondre n'est pas limité par les 15 s, même juste après un geste.
+            mvc.perform(post("/api/astral/gestures/"+a+"/hug").with(user(name(b))))
+                .andExpect(status().isNoContent());
+            mvc.perform(post("/api/astral/gestures/"+a+"/move-rps-1").with(user(name(b))))
+                .andExpect(status().isNoContent());
+            assertTrue(first.getResponse().getContentAsString().contains("event:pet-done-rps-2-1-1"));
+            assertTrue(second.getResponse().getContentAsString().contains("event:pet-done-rps-1-2-0"));
+            assertEquals(0, jdbc.queryForObject("select count(*) from astral_accounts where owner in (?,?) and round_move is not null",
+                Integer.class, a, b));
+            jdbc.update("update astral_accounts set last_gesture=null where owner=?",a);
+            mvc.perform(post("/api/astral/gestures/"+b+"/move-rps-0").with(user(name(a))))
+                .andExpect(status().isNoContent());
+            jdbc.update("update astral_accounts set round_at=? where owner=?",
+                java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(31)),a);
+            mvc.perform(post("/api/astral/gestures/"+a+"/move-rps-0").with(user(name(b))))
+                .andExpect(status().isTooManyRequests());
+        } finally {
+            first.getRequest().getAsyncContext().complete();
+            second.getRequest().getAsyncContext().complete();
+        }
+    }
+
+    @Test
+    void duelsRevealBothMovesWithRoles() throws Exception {
+        long a=account(), b=account();
+        add(a,b); add(b,a);
+        for (long id : new long[]{a,b}) {
+            mvc.perform(post("/api/astral").with(user(name(id))).contentType("application/json")
+                .content("{\"op\":\"visit\"}")).andExpect(status().isOk());
+        }
+        var first=petStream(a);
+        var second=petStream(b);
+        try {
+            String[][] rounds={{"penalty","2","0"},{"candy","1","1"},{"hide","0","2"},{"snow","1","1"},{"arm","37","41"}};
+            for (var r : rounds) {
+                jdbc.update("update astral_accounts set last_gesture=null where owner in (?,?)",a,b);
+                mvc.perform(post("/api/astral/gestures/"+b+"/move-"+r[0]+"-"+r[1]).with(user(name(a))))
+                    .andExpect(status().isNoContent());
+                assertTrue(second.getResponse().getContentAsString().contains("event:pet-round-"+r[0]+"\n"));
+                mvc.perform(post("/api/astral/gestures/"+a+"/move-"+r[0]+"-"+r[2]).with(user(name(b))))
+                    .andExpect(status().isNoContent());
+                assertTrue(first.getResponse().getContentAsString().contains("event:pet-done-"+r[0]+"-"+r[1]+"-"+r[2]+"-1"));
+                assertTrue(second.getResponse().getContentAsString().contains("event:pet-done-"+r[0]+"-"+r[2]+"-"+r[1]+"-0"));
+            }
+            // M\u00eame longueur d'onde : l'invitation porte la question, la r\u00e9ponse doit porter la m\u00eame.
+            jdbc.update("update astral_accounts set last_gesture=null where owner in (?,?)",a,b);
+            mvc.perform(post("/api/astral/gestures/"+b+"/move-wave-15").with(user(name(a))))
+                .andExpect(status().isNoContent());
+            assertTrue(second.getResponse().getContentAsString().contains("event:pet-round-wave-7"));
+            mvc.perform(post("/api/astral/gestures/"+a+"/move-wave-16").with(user(name(b))))
+                .andExpect(status().isBadRequest());
+            mvc.perform(post("/api/astral/gestures/"+a+"/move-wave-14").with(user(name(b))))
+                .andExpect(status().isNoContent());
+            assertTrue(first.getResponse().getContentAsString().contains("event:pet-done-wave-15-14-1"));
+        } finally {
+            first.getRequest().getAsyncContext().complete();
+            second.getRequest().getAsyncContext().complete();
+        }
+    }
+
+    private org.springframework.test.web.servlet.MvcResult petStream(long id) throws Exception {
+        var recipient = org.springframework.security.core.userdetails.User.withUsername(name(id))
+                .password("hash").roles("USER").build();
+        return mvc.perform(get("/api/messages/events")
+                .header("Authorization", "Bearer " + sessions.open(recipient, "test").jwt()))
+                .andExpect(request().asyncStarted()).andReturn();
+    }
+
+    @Test
+    void gesturesRequireMutualConsentAndThrottle() throws Exception {
+        long a=account(), b=account();
+        var url="/api/astral/gestures/"+b+"/";
+        var alice=user(name(a));
+        jdbc.update("update users set companion_default=null where id=?", b);
+        for (long id : new long[]{a,b}) {
+            mvc.perform(post("/api/astral").with(user(name(id))).contentType("application/json")
+                .content("{\"op\":\"visit\"}"))
+                .andExpect(jsonPath("$.state.shareWithFriends").value(id==a))
+                .andExpect(jsonPath("$.state.explainSharing").value(id==a));
+        }
+        mvc.perform(post(url+"hug").with(alice)).andExpect(status().isForbidden());
+        add(a,b); add(b,a);
+        mvc.perform(post(url+"hug").with(alice)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/astral").with(user(name(b))).contentType("application/json")
+            .content("{\"op\":\"shareWithFriends\",\"value\":\"1\",\"revision\":1}"))
+            .andExpect(status().isOk());
+        mvc.perform(post(url+"bad").with(alice)).andExpect(status().isBadRequest());
+        for (var code : new String[]{"play-chess-1","play-ball-1000","play-ball-01","play-ball-","play-ball-12-3","play-rps-1","move-rps-3","move-chess-0","move-rps-","move-candy-2","move-arm-100","move-wave-60","move-penalty-01"})
+            mvc.perform(post(url+code).with(alice)).andExpect(status().isBadRequest());
+        for (var code : new String[]{"hug","rose","coffee","tease","miss","tickle","play-ball-0","play-cake-417","play-mirror-999"}) {
+            jdbc.update("update astral_accounts set last_gesture=null where owner=?",a);
+            mvc.perform(post(url+code).with(alice)).andExpect(status().isNoContent());
+            mvc.perform(post(url+code).with(alice)).andExpect(status().isTooManyRequests());
+        }
+        mvc.perform(post("/api/astral").with(user(name(b))).contentType("application/json")
+            .content("{\"op\":\"petGestures\",\"value\":\"0\",\"revision\":2}"))
+            .andExpect(status().isOk());
+        mvc.perform(post(url+"hug").with(alice)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/messages/"+b).with(alice)).andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void petVisibilityAndBothMessageViews() throws Exception {
+        long a=account(), b=account();
+        add(a,b);
+        add(b,a);
+        jdbc.update("insert into astral_accounts(owner,snapshot,friend_pet,public_pet) values (?,?,?,?)",b,"{}",4,7);
+        mvc.perform(get("/api/members/"+b).with(user(name(a))))
+                .andExpect(jsonPath("$.pet").value(4)).andExpect(jsonPath("$.joinedOn").doesNotExist());
+        jdbc.update("update astral_accounts set friend_pet=null where owner=?",b);
+        mvc.perform(get("/api/members/"+b).with(user(name(a)))).andExpect(jsonPath("$.pet").doesNotExist());
+        send(a,b,"Salut").andExpect(jsonPath("$.moment").value(1));
+        mvc.perform(get("/api/messages/"+a).with(user(name(b)))).andExpect(jsonPath("$[0].moment").value(1));
+    }
+
+    @Autowired com.example.Matcho.messages.Outbox momentOutbox;
+
+    @Test
+    void firstVoiceIsShared() {
+        long a=account(), b=account();
+        add(a,b);
+        add(b,a);
+        assertEquals(5,momentOutbox.publish(a,b,"VOICE","test",null,null).getMoment());
+        assertNull(momentOutbox.publish(b,a,"VOICE","test",null,null).getMoment());
+    }
+
+    @Test
+    void sharedMilestonesSurviveHistoryExpiry() throws Exception {
+        long a=account(), b=account();
+        add(a,b);
+        add(b,a);
+        send(a,b,"Bonjour").andExpect(status().isCreated()).andExpect(jsonPath("$.moment").value(1));
+        jdbc.update("update compliment_progress set exchanges=99 where pair_key=?",Math.min(a,b)+":"+Math.max(a,b));
+        send(b,a,"Cent").andExpect(jsonPath("$.moment").value(2));
+        send(a,b,"Suite").andExpect(jsonPath("$.moment").doesNotExist());
     }
 
     @Test
@@ -599,8 +789,61 @@ class BackendTest {
             .content("{\"op\":\"exchange\",\"revision\":2}")).andExpect(status().isPreconditionFailed());
     }
 
+    @Test void registrationIsForAdultsOnly() throws Exception {
+        var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+        for (String birth : new String[]{null, today.minusYears(18).plusDays(1).toString(), today.minusYears(15).toString(),
+                today.plusDays(3).toString(), today.minusYears(121).toString()}) {
+            String name = "minor" + UUID.randomUUID().toString().substring(0, 8);
+            String body = """
+                {"username":"%s","password":"registration example","email":"%s@example.org",
+                 "firstName":"A","lastName":"B","phoneNumber":"%s","gender":"other"%s}
+                """.formatted(name, name, "5" + (100000000L + new java.util.Random().nextInt(899999999)),
+                    birth == null ? "" : ",\"dateOfBirth\":\"" + birth + "\"");
+            mvc.perform(post("/api/users/register").with(fromIp()).contentType("application/json").content(body))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0]").value("Adults only"));
+        }
+        // 18 ans aujourd'hui : accepté.
+        String name = "adult" + UUID.randomUUID().toString().substring(0, 8);
+        mvc.perform(post("/api/users/register").with(fromIp()).contentType("application/json").content("""
+            {"username":"%s","password":"registration example","email":"%s@example.org",
+             "firstName":"A","lastName":"B","phoneNumber":"5%d","gender":"other","dateOfBirth":"%s"}
+            """.formatted(name, name, 100000000L + new java.util.Random().nextInt(899999999), today.minusYears(18))))
+            .andExpect(status().isOk());
+    }
+
+    /** Adresse distincte pour ne pas consommer le quota d'inscriptions partagé par les autres tests. */
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor fromIp() {
+        String ip = "10.77." + new java.util.Random().nextInt(250) + "." + (1 + new java.util.Random().nextInt(250));
+        return request -> { request.setRemoteAddr(ip); return request; };
+    }
+
+    @Test void socialFeaturesAreForAdultsOnly() throws Exception {
+        long adult = account(), minor = account(), unknown = account();
+        add(adult, minor); add(minor, adult); add(adult, unknown); add(unknown, adult);
+        jdbc.update("update users set date_of_birth=? where id=?",
+            java.sql.Date.valueOf(java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusYears(16)), minor);
+        jdbc.update("update users set date_of_birth=null where id=?", unknown);
+        for (long id : new long[]{minor, unknown}) {
+            var me = user(name(id));
+            mvc.perform(post("/api/messages/" + adult).with(me).contentType("application/json").content("{\"body\":\"Salut\"}"))
+                .andExpect(status().isForbidden()).andExpect(header().string("X-Matcho-Restriction", "adult"));
+            mvc.perform(get("/api/messages").with(me)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/friends").with(me)).andExpect(status().isForbidden());
+            mvc.perform(post("/api/astral/gestures/" + adult + "/hug").with(me)).andExpect(status().isForbidden());
+            mvc.perform(post("/api/contact-code").with(me)).andExpect(status().isForbidden());
+            // Restent ouverts : blocage, signalement et compte.
+            mvc.perform(get("/api/blocks").with(me)).andExpect(status().isOk());
+            // Un adulte ne peut pas non plus écrire à ce compte.
+            mvc.perform(post("/api/messages/" + id).with(user(name(adult))).contentType("application/json")
+                .content("{\"body\":\"Salut\"}")).andExpect(status().isForbidden());
+            mvc.perform(post("/api/friends/" + id).with(user(name(adult)))).andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/api/friends").with(user(name(adult)))).andExpect(status().isOk());
+    }
+
     @Test void emailAndAgeGate() throws Exception {
         long id = account();
+        jdbc.update("update users set date_of_birth=null where id=?", id);
         String auth = "Bearer " + login(id).get("jwt").asText();
         mvc.perform(post("/api/matches").header("Authorization", auth)).andExpect(status().isForbidden());
         mvc.perform(post("/api/auth/email/send").header("Authorization", auth)).andExpect(status().isAccepted());
@@ -714,7 +957,7 @@ class BackendTest {
         String body = """
             {"username":"%s","password":"registration example","email":"%s@example.org",
              "firstName":"A","lastName":"B","phoneNumber":"555123456","gender":"other",
-             "status":"admin","emailVerified":true,"coins":100,"role":{"id":999}}
+             "dateOfBirth":"1993-07-21","status":"admin","emailVerified":true,"coins":100,"role":{"id":999}}
             """.formatted(name, name);
         mvc.perform(post("/api/users/register").contentType("application/json").content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.password").doesNotExist())

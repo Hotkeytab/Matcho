@@ -18,6 +18,9 @@ class ComplimentWindow {
     long sender, recipient;
     int outgoing, incoming;
     Instant lastSent;
+    // Uniquement sur la ligne canonique (plus petit identifiant en premier).
+    Integer exchanges;
+    Boolean voiceSeen;
 }
 
 @Service
@@ -70,13 +73,32 @@ public class ComplimentProgress {
     }
 
     /** Dans la transaction du nouvel envoi, avant insertion et après dédoublonnage. */
-    public void record(long sender,long recipient,String kind) {
-        if (!TYPES.contains(kind)) return;
+    public int record(long sender,long recipient,String kind) {
+        if (!TYPES.contains(kind)) return 0;
         lock(sender,recipient);
         var mine=window(sender,recipient);
         var theirs=window(recipient,sender);
+        var pair=sender<recipient ? mine : theirs;
+        if (pair.exchanges==null) {
+            var history=db.createQuery("""
+                select coalesce(m.kind,'TEXT'), count(m) from DirectMessage m
+                where ((m.sender=?1 and m.recipient=?2) or (m.sender=?2 and m.recipient=?1))
+                and m.withdrawnAt is null and (m.kind is null or m.kind in :types) group by m.kind
+                """,Object[].class).setParameter(1,sender).setParameter(2,recipient)
+                .setParameter("types",TYPES).getResultList();
+            long count=history.stream().mapToLong(row -> (Long)row[1]).sum();
+            pair.exchanges=(int)Math.min(100,Math.max(count, mine.outgoing+mine.incoming));
+            pair.voiceSeen=history.stream().anyMatch(row -> "VOICE".equals(row[0]));
+        }
+        int moment=pair.exchanges==0 ? 1 : pair.exchanges==99 ? 2 : 0;
+        pair.exchanges=Math.min(100,pair.exchanges+1);
+        if ("VOICE".equals(kind) && !Boolean.TRUE.equals(pair.voiceSeen)) {
+            pair.voiceSeen=true;
+            moment|=4;
+        }
         if (mine.outgoing<REQUIRED) mine.outgoing++;
         if (theirs.incoming<REQUIRED) theirs.incoming++;
+        return moment;
     }
 
     ComplimentWindow eligible(long sender,long recipient, jakarta.servlet.http.HttpServletResponse response) {

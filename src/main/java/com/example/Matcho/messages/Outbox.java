@@ -61,11 +61,15 @@ public class Outbox {
             var target=messages.lockPair(me,peer,replyTo).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
             if (!target.visibleTo(me)) throw new ResponseStatusException(NOT_FOUND);
         }
-        progress.record(me,peer,kind);
+        int moment=progress.record(me,peer,kind);
         var message=new DirectMessage(me,peer,kind,body,reference);
+        message.mark(moment);
         message.replyTo(replyTo);
         var saved=messages.save(message);
         events.publishEvent(new MessageController.InboxChanged(peer,saved.getId(),me));
+        if ("TEXT".equals(kind))
+            events.publishEvent(new com.example.Matcho.safety.SafetyEvents.TextAuthored(me,peer,body,
+                    com.example.Matcho.safety.SafetyTicket.Source.MESSAGE,saved.getId()));
         if ("TEXT".equals(kind) && settings.settings(peer).translation() && settings.settings(me).translation())
             events.publishEvent(new TranslationWorker.Request(saved.getId()));
         return saved;

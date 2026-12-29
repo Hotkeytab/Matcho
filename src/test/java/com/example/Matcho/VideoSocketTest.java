@@ -134,6 +134,7 @@ class VideoSocketTest {
     @Test
     void temporaryRelayCredentials() throws Exception {
         when(users.id(any(Principal.class))).thenReturn(11L);
+        when(users.adult(org.mockito.ArgumentMatchers.anyLong())).thenReturn(true);
         var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/matches/ice"))
             .header("Authorization", bearer("11")).build();
         var response = http.send(request, HttpResponse.BodyHandlers.ofString());

@@ -57,6 +57,19 @@ public interface MessageRepository extends JpaRepository<DirectMessage, Long> {
     List<DirectMessage> history(long me, long peer, long before, Pageable page);
 
     /**
+     * Derniers messages de la paire, masqués ou non, pour l'extrait d'un ticket de sécurité.
+     * @param a premier compte
+     * @param b second compte
+     * @param page taille de l'extrait
+     * @return messages les plus récents en premier
+     */
+    @Query("""
+        select m from DirectMessage m where (m.sender = :a and m.recipient = :b) or (m.sender = :b and m.recipient = :a)
+        order by m.id desc
+        """)
+    List<DirectMessage> between(long a, long b, Pageable page);
+
+    /**
      * Marque uniquement les messages entrants non lus jusqu’à la borne incluse. Retourne le nombre de
      * lignes modifiées.
      *

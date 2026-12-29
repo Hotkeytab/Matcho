@@ -22,6 +22,43 @@ public class ApiLimits implements WebMvcConfigurer {
     }
 
     /**
+     * Fonctions de mise en relation réservées aux adultes déclarés : messages, amis, code de contact, cadeaux,
+     * gestes et jeux des compagnons, appels, rencontres, Matching et fiches des autres membres. Restent ouverts
+     * le compte, le profil, la date de naissance, les réglages, le blocage, le signalement et la suppression.
+     */
+    private static final java.util.List<String> ADULT_ONLY = java.util.List.of("/api/messages", "/api/friends",
+            "/api/contact-code", "/api/gifts", "/api/astral/gestures", "/api/astral/compliments", "/api/calls",
+            "/api/matches", "/api/cards", "/api/encounters", "/api/video-chat", "/api/presence", "/api/members",
+            "/api/users/{userId}/addFriend");
+    /** Variables de chemin désignant l'autre membre : lui aussi doit être adulte. */
+    private static final java.util.List<String> PEERS = java.util.List.of("peer", "recipient", "friendId");
+
+    static boolean adultOnly(String route) {
+        for (String prefix : ADULT_ONLY)
+            if (route.equals(prefix) || route.startsWith(prefix + "/")) return true;
+        return false;
+    }
+
+    private void requireAdults(HttpServletRequest request, HttpServletResponse response, java.security.Principal principal) {
+        boolean allowed = users.adult(users.id(principal));
+        if (allowed && request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) instanceof java.util.Map<?, ?> vars) {
+            String route = String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
+            for (Object key : PEERS) allowed &= adultPeer(vars.get(key));
+            if (route.equals("/api/members/{id}")) allowed &= adultPeer(vars.get("id"));
+        }
+        if (!allowed) {
+            response.setHeader("X-Matcho-Restriction", "adult");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "adult");
+        }
+    }
+
+    private boolean adultPeer(Object value) {
+        if (value == null) return true;
+        try { return users.adult(Long.parseLong(value.toString())); }
+        catch (NumberFormatException e) { return false; }
+    }
+
+    /**
      * Installe le contrôle général et les quotas par opération sur les API HTTP. Les trames WebSocket
      * sont comptées dans VideoSocket.
      *
@@ -47,6 +84,7 @@ public class ApiLimits implements WebMvcConfigurer {
                 String key = principal == null ? ip : "user:" + principal.getName();
                 limits.check(REQUEST, key);
                 String route = String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
+                if (principal != null && adultOnly(route)) requireAdults(request, response, principal);
                 if (("POST".equals(request.getMethod()) && "/api/messages/{peer}/media".equals(route))
                         || ("PUT".equals(request.getMethod()) && ("/api/photo".equals(route) || route.startsWith("/api/cards/photos/"))))
                     limits.check(REQUEST,"media:"+ip);

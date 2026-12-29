@@ -25,7 +25,7 @@ class RelayBindings {
 @ConditionalOnProperty(name="matcho.relay.enabled",havingValue="true")
 class InboxRelay {
     static final String EXCHANGE="matcho.refresh.v1";
-    private static final Set<String> TYPES=Set.of("message","history","capture","reaction","call","friend","match","translation","typing");
+    private static final Set<String> TYPES=Set.of("message","history","capture","reaction","call","friend","match","translation","typing","pet-hug","pet-rose","pet-tease","pet-miss","pet-coffee","pet-tickle");
     private final String origin=UUID.randomUUID().toString();
     private final RabbitTemplate rabbit;
     private final InboxEvents inbox;
@@ -42,8 +42,13 @@ class InboxRelay {
 
     void publish(long recipient,String type) { publish(recipient,type,"refresh"); }
 
+    /** Types relayés : la liste fixe et les invitations de jeu du duo (pet-play-<jeu>-<graine>). */
+    private static boolean allowed(String type) {
+        return TYPES.contains(type) || (type.startsWith("pet-") && com.example.Matcho.astral.PetGestures.isGame(type.substring(4)));
+    }
+
     void publish(long recipient,String type,String data) {
-        if (!TYPES.contains(type) || !("refresh".equals(data) || data.matches("[0-9]{1,19}"))) return;
+        if (!allowed(type) || !("refresh".equals(data) || data.matches("[0-9]{1,19}"))) return;
         long created=System.currentTimeMillis();
         if (created<retryAt) { dropped(); return; }
         try {
@@ -69,7 +74,7 @@ class InboxRelay {
     void receive(Message message) {
         if (message.getBody().length>100) return;
         String[] parts=new String(message.getBody(),StandardCharsets.US_ASCII).split(":",-1);
-        if (parts.length<3 || parts.length>4 || origin.equals(parts[0]) || !TYPES.contains(parts[2])) return;
+        if (parts.length<3 || parts.length>4 || origin.equals(parts[0]) || !allowed(parts[2])) return;
         if (parts.length==4 && !parts[3].matches("[0-9]{1,19}")) return;
         try {
             long recipient=Long.parseLong(parts[1]);

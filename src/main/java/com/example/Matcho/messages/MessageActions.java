@@ -73,6 +73,8 @@ public class MessageActions {
         if (!message.getBody().equals(body)) {
             message.edit(body, now);
             events.publishEvent(new Refresh(me));
+            events.publishEvent(new com.example.Matcho.safety.SafetyEvents.TextAuthored(me, peer, body,
+                    com.example.Matcho.safety.SafetyTicket.Source.EDIT, id));
             if (message.visibleTo(peer)) {
                 events.publishEvent(new Refresh(peer));
                 events.publishEvent(new TranslationWorker.Request(id));

@@ -27,10 +27,13 @@ public class ModerationController {
     private final UserRepository users;
     private final MatchingService matches;
     private final Sessions sessions;
+    private final org.springframework.context.ApplicationEventPublisher events;
     private static final org.slf4j.Logger audit = org.slf4j.LoggerFactory.getLogger("matcho.audit");
 
     ModerationController(Incidents incidents, CurrentUser current, UserRepository users,
-                         MatchingService matches, Sessions sessions) {
+                         MatchingService matches, Sessions sessions,
+                         org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.incidents = incidents;
         this.current = current;
         this.users = users;
@@ -58,6 +61,7 @@ public class ModerationController {
         if (id == peer || !users.existsById(peer)) throw new ResponseStatusException(BAD_REQUEST);
         incidents.save(new Incident(id, peer, body.reason()));
         matches.exclude(id, peer);
+        events.publishEvent(new com.example.Matcho.safety.SafetyEvents.Reported(id, peer, body.reason()));
         audit.info("report account={} subject={}", id, peer);
     }
 
@@ -94,5 +98,11 @@ public class ModerationController {
         sessions.revokeAll(subject.getUsername());
         matches.leave(id);
         audit.info("moderation actor={} subject={} suspended={}", actor, id, body.suspended());
+    }
+
+    /** Suspension automatique par la détection « Présumé mineur » : la rencontre en cours est quittée. */
+    @org.springframework.context.event.EventListener
+    void on(com.example.Matcho.safety.SafetyEvents.Suspended event) {
+        matches.leave(event.account());
     }
 }

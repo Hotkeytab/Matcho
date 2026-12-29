@@ -65,6 +65,13 @@ public class AuthController {
                 proof.consume(user, EmailProof.Purpose.ADMIN, request.getCode());
             }
             return org.springframework.http.ResponseEntity.ok(sessions.open(accounts.loadUserByUsername(request.getUsername()), device));
+        } catch (DisabledException e) {
+            // Compte suspendu : seul le titulaire, mot de passe exact, apprend la raison du refus.
+            var user = users.findByUsername(request.getUsername());
+            if (user != null && "suspended".equalsIgnoreCase(user.getStatus())
+                    && encoder.matches(request.getPassword(), user.getPassword()))
+                throw new Restricted("suspended");
+            throw new ResponseStatusException(UNAUTHORIZED);
         } catch (AuthenticationException e) {
             throw new ResponseStatusException(UNAUTHORIZED);
         }

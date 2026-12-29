@@ -109,6 +109,7 @@ public class GoogleAuthController {
     private Sessions.Tokens open(User user, String device) {
         // Les administrateurs gardent le mot de passe et le code par courriel.
         if (user.getRole() != null && "ADMIN".equals(user.getRole().getName())) throw new ResponseStatusException(FORBIDDEN);
+        if ("suspended".equalsIgnoreCase(user.getStatus())) throw new Restricted("suspended");
         if (!"active".equalsIgnoreCase(user.getStatus())) throw new ResponseStatusException(FORBIDDEN);
         limits.check(RateLimits.Action.LOGIN, user.getUsername().toLowerCase(Locale.ROOT));
         return sessions.open(accounts.loadUserByUsername(user.getUsername()), device);
@@ -119,7 +120,7 @@ public class GoogleAuthController {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         if (username == null || !username.matches("[a-zA-Z0-9_.-]{3,48}")
                 || !field(profile.gender()) || !field(profile.firstName()) || !field(profile.lastName()) || !field(profile.country())
-                || profile.dateOfBirth() == null || profile.dateOfBirth().isAfter(today) || profile.dateOfBirth().isBefore(today.minusYears(120)))
+                || !com.example.Matcho.User.CurrentUser.adult(profile.dateOfBirth()))
             throw new ResponseStatusException(BAD_REQUEST);
         var role = roles.findByName("USER");
         if (role == null) throw new ResponseStatusException(SERVICE_UNAVAILABLE);

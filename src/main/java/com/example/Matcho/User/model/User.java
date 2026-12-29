@@ -183,6 +183,10 @@ public class User {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Set<Privilege> privileges;
 
+    // Null sur les comptes antérieurs, y compris ceux sans visite de la mascotte.
+    @com.fasterxml.jackson.annotation.JsonIgnore private Boolean companionDefault = true;
+    public boolean companionDefault() { return Boolean.TRUE.equals(companionDefault); }
+
     private LocalDateTime createdAt;
 
     @Column(nullable = false)

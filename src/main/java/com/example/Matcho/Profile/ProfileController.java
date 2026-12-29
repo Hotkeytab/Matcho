@@ -22,8 +22,11 @@ public class ProfileController {
     private final ProfileService service;
     private final CurrentUser current;
     private final UserRepository users;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
-    ProfileController(ProfileService service, CurrentUser current, UserRepository users) {
+    ProfileController(ProfileService service, CurrentUser current, UserRepository users,
+                      org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.service = service;
         this.current = current;
         this.users = users;
@@ -51,6 +54,10 @@ public class ProfileController {
         // Les photos sont gérées exclusivement par le service de médias authentifié.
         if (input.getPhoto()!=null && !java.util.Objects.equals(input.getPhoto(),target.getPhoto()))
             throw new ResponseStatusException(BAD_REQUEST);
+        if (input.getBio() != null && !input.getBio().isBlank() && !input.getBio().equals(target.getBio())
+                && target.getUser() != null)
+            events.publishEvent(new com.example.Matcho.safety.SafetyEvents.TextAuthored(target.getUser().getId(), null,
+                    input.getBio(), com.example.Matcho.safety.SafetyTicket.Source.BIO, null));
         target.setBio(input.getBio());
         target.setLocation(input.getLocation());
         target.setWebsite(input.getWebsite());
@@ -70,8 +77,8 @@ public class ProfileController {
         var user = users.findById(current.id(principal)).orElseThrow();
         if (user.getProfile() != null) throw new ResponseStatusException(CONFLICT);
         var profile = new Profile();
-        copy(input, profile);
         profile.setUser(user);
+        copy(input, profile);
         user.setProfile(profile);
         return service.saveProfile(profile);
     }

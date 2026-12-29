@@ -27,7 +27,21 @@ Vérifier sur une copie de MySQL avant de migrer. L’environnement de test util
 
 - POST /api/users/register reçoit username, password (12 caractères minimum,
   72 octets maximum), email, gender, firstName, lastName, phoneNumber et
-  dateOfBirth ISO optionnelle. Aucun rôle ni solde fourni n’est accepté.
+  dateOfBirth ISO obligatoire. Aucun rôle ni solde fourni n’est accepté.
+  Réservé aux 18 ans révolus (UTC) : date absente, future, de moins de 18 ans
+  ou de plus de 120 ans → 400 {"errors":["Adults only"]}. Même règle pour la
+  création d’un compte Google.
+- Accès réservé aux adultes (28/12/2026). Sans date déclarée de 18 ans révolus,
+  ces préfixes répondent 403 avec l’en-tête X-Matcho-Restriction: adult :
+  /api/messages (dont le flux SSE), /api/friends, /api/contact-code, /api/gifts,
+  /api/astral/gestures, /api/astral/compliments, /api/calls, /api/matches,
+  /api/cards, /api/encounters, /api/video-chat, /api/presence, /api/members et
+  PUT /api/users/{userId}/addFriend. Le même 403 s’applique quand l’autre membre
+  visé par la route (peer, recipient, friendId, id de /api/members/{id}) n’est
+  pas adulte. Restent ouverts : /api/me, compte, profil, réglages, blocages,
+  signalements, selfie, photo, état du compagnon, notifications et
+  DELETE /api/users/{id} (suppression de son compte, 204, sessions révoquées).
+  Une date déjà déclarée reste définitive. Ceci ne vérifie pas l’âge réel.
 - POST /api/authenticate reçoit username et password. Un administrateur reçoit
   202 et répète la requête avec code reçu par courriel. Une réussite renvoie
   jwt, refreshToken, sessionId, expiresAt, userName, rolename et userId.
@@ -68,6 +82,38 @@ MATCHO_LIMITS accepte 10 entiers séparés par des virgules. Valeurs par défaut
 par IP, 5 envois de code/h, 600 trames/min et 900 requêtes/min. Les quotas,
 les codes et les connexions actives sont locaux au processus. Configurer les
 adresses IP de confiance sur le frontal, avec limite de taille des corps HTTP.
+
+### Détection « Présumé mineur » — 29/12/2026
+
+Le serveur analyse, après enregistrement et sans prévenir l'auteur, les textes privés (envoi et
+modification), le texte des rencontres vidéo et la bio. Lexique hors ligne `safety/MinorSignals`
+(français, anglais, arabe, arabe tunisien en lettres latines) : âge déclaré de 8 à 17 ans, réponse
+courte à « quel âge ? », année de naissance, « je suis mineur », collège, lycée, parents, école.
+Les âges d'autrui ou passés (« mon fils a 15 ans », « depuis 15 ans », « quand j'étais au collège »)
+et les durées sont écartés. Les mots sexuels seuls ne créent rien ; à côté d'un indice de minorité
+dans la conversation, ils passent le ticket en priorité HIGH. Un signalement dont le motif commence par
+« Personne mineure » ouvre aussi un ticket (un par auteur tant qu'il est ouvert).
+
+Un ticket (`safety_ticket`) : kind PRESUMED_MINOR, title « Présumé mineur », subject, peer, reporter,
+source MESSAGE, EDIT, BIO, VIDEO_TEXT, REPORT ou ACCUMULATED, severity NORMAL ou HIGH, score,
+statedAge, terms, status OPEN, CONFIRMED ou DISMISSED, autoSuspended. L'extrait est un JSON des
+10 derniers messages des deux membres ; photos, vocaux et GIF y sont remplacés par « [photo] »,
+« [vocal] »… sans lien ni fichier. Même conversation et ticket ouvert depuis moins de 24 h : le ticket
+est complété. Indices faibles : cumul sur 7 jours, ticket à partir de 8 points et deux familles.
+Suspension automatique (statut suspended, sessions révoquées, rencontre quittée) dès 3 tickets non
+rejetés en 30 jours, ou 2 si l'un est HIGH. Réglages `matcho.safety.suspend-after` (3),
+`matcho.safety.suspend-after-high` (2), `matcho.safety.weak-threshold` (8), `matcho.safety.async`
+(true). Extraits effacés 90 jours après la décision, indices faibles après 7 jours.
+
+Administration (rôle ADMIN) :
+- GET /api/admin/safety/tickets?status=OPEN|CONFIRMED|DISMISSED|ALL&page=0 — 50 résumés, sans extrait.
+- GET /api/admin/safety/tickets/{id} — détail avec extrait (consultation journalisée).
+- GET /api/admin/safety/users/{id}/tickets — tickets d'un membre.
+- PUT /api/admin/safety/tickets/{id} reçoit decision CONFIRMED ou DISMISSED, note (500 caractères)
+  et reactivate. CONFIRMED suspend le compte s'il est actif ; DISMISSED avec reactivate le réactive.
+
+Connexion d'un compte suspendu : avec le bon mot de passe, 403 et `X-Matcho-Restriction: suspended`
+(aussi pour Google) ; sinon 401 sans indication.
 
 ## Temps réel pour Android
 
@@ -553,3 +599,20 @@ Paramètres en octets, à mettre dans la configuration locale du serveur. `match
 - `matcho.google.client-id` absent : 503 (route désactivée, les autres connexions fonctionnent).
 - Tests : `GoogleAuthTest` (jetons signés par une clé de test, aucun appel à Google) ; `BackendTest.accessPolicyForEveryRoute` inclut la route.
 
+## 28 décembre 2026 — Instants animés
+
+Le serveur local a été adapté et redémarré avec accord. Le champ joinedOn de /api/me donne la date de création du compte au seul titulaire. Une fiche membre peut inclure pet (0 à 11) si le lecteur est ami et si le propriétaire a activé shareWithFriends avec /api/astral. Ce choix vaut faux par défaut et reste indépendant de publicPet et de la carte de rencontre. La désactivation remet friend_pet à null.
+
+Les messages directs confirmés exposent moment, masque facultatif combinant 1 pour le premier échange, 2 pour le centième et 4 pour le premier vocal. Un retrait masque ce champ. Outbox renseigne le compteur après dédoublonnage dans la transaction commune aux deux sens. ComplimentProgress utilise la ligne de la paire triée. exchanges plafonne à 100 et voice_seen demeure indépendant des compliments. La reprise utilise les messages encore disponibles et le minimum connu du compteur de compliments. Les anciens échanges déjà effacés ne sont pas tous récupérables.
+
+Changements dans Journey, AstralController, MemberController, Members, DirectMessage, Outbox, ComplimentProgress et BackendTest. Tests Gradle hors ligne réussis (246 réussites, 2 ignorés). Vérifications synthétiques de lecture des deux côtés, de la visibilité de la mascotte, du premier vocal et du seuil de 100 préparé en base. Démarrage sur le port 8081, réponse 401 hors connexion, sans erreur de schéma relevée. Reste à valider sur deux comptes réels.
+
+## 28 décembre 2026 — Compagnons entre amis
+
+Le choix shareWithFriends est activé à la première visite pour les nouveaux comptes uniquement grâce au marqueur nullable companionDefault de User. Un ancien compte sans état conserve le défaut privé. Le premier choix explicite ferme explainSharing. Le réglage petGestures est indépendant du partage. La désactivation des gestes ne retire pas le compagnon.
+
+POST /api/astral/gestures/{peer}/{action} accepte hug, rose, tease, miss, coffee et tickle. La route exige deux amis autorisés qui partagent leur compagnon et acceptent les gestes. Retour 204 après acceptation, 400 pour une action inconnue, 403 sans accès, 429 pendant les 15 secondes qui suivent un geste du même expéditeur. Aucun débit, aucun message direct, aucune notification mobile. Le signal SSE pet-{action} contient uniquement le numéro de l’expéditeur. Le signal est émis après validation de la transaction et ne fournit aucun accusé de présence. Seule la date du dernier envoi est conservée pour la limite. Le relais optionnel accepte les six noms.
+
+Depuis le 28/12/2026, la même route accepte aussi les invitations de jeu play-{jeu}-{graine}, jeu parmi ball, pong, rope, rps, bubbles, frisbee, snow, hide, cake, stars et mirror, graine entière de 0 à 999 sans zéro initial. Mêmes contrôles et même limite de 15 secondes que les gestes. Le signal SSE pet-play-{jeu}-{graine} contient le numéro de l'expéditeur ; la graine fixe l'issue de la partie, identique sur les deux écrans. Le relais accepte ces noms (PetGestures.isGame). Le chifoumi n'utilise plus play-rps : chaque joueur envoie move-rps-{0 pierre|1 feuille|2 ciseaux} sur la même route. Le premier coup reste secret dans astral_accounts (round_peer, round_game, round_move, round_at) et l'ami reçoit seulement pet-round-rps. Le second coup, dans les 30 s, révèle les deux mains : chacun reçoit pet-done-rps-{ma main}-{sa main}, puis la manche est effacée. Ouvrir une manche compte comme un geste (15 s), répondre n'est pas limité, rejouer pendant l'attente renvoie 409. Depuis le 28/12/2026 (soir), sept duels : rps (3 coups), penalty (3 couloirs, le lanceur tire), candy (2 mains, le lanceur cache), hide (3 cachettes, le lanceur se cache), snow (3 couloirs, le lanceur lance), wave (coup = question × 2 + réponse, 30 questions ; l'invitation pet-round-wave-{question} transmet la question, une réponse à une autre question renvoie 400) et arm (nombre de tapes en 5 s, 0 à 99). La révélation devient pet-done-{jeu}-{mon coup}-{son coup}-{1 si j'ai lancé, sinon 0}. play-rps est retiré des invitations animées.
+
+User, AstralController, Journey, PetGestures, InboxEvents, InboxRelay et BackendTest modifiés. Redémarrage local sur 8081. Gradle hors ligne avec H2 et MockMvc, 249 tests réussis, deux ignorés. Vérification du refus, de la limitation et de la remise de rose et câlin sur deux flux distincts. Aucune session de production utilisée. Reste à tester sur deux appareils connectés et avec plusieurs instances.

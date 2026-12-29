@@ -48,6 +48,17 @@ public class CurrentUser {
      *
      * @param user compte dont les droits vidéo sont vérifiés
      */
+    /** Majeur selon la date déclarée : 18 ans révolus en UTC, au plus 120 ans, date obligatoire. */
+    public static boolean adult(java.time.LocalDate birth) {
+        var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+        return birth != null && !birth.isAfter(today.minusYears(18)) && !birth.isBefore(today.minusYears(120));
+    }
+
+    /** Compte existant, actif ou non, dont la date déclarée est celle d'un adulte. */
+    public boolean adult(long id) {
+        return users.findById(id).map(u -> adult(u.getDateOfBirth())).orElse(false);
+    }
+
     public static void requireEligible(com.example.Matcho.User.model.User user) {
         if (user == null || !"active".equalsIgnoreCase(user.getStatus()) || !user.selfiePassed() || !user.isEmailVerified() || user.getDateOfBirth() == null ||
                 user.getDateOfBirth().plusYears(18).isAfter(java.time.LocalDate.now(java.time.ZoneOffset.UTC)))

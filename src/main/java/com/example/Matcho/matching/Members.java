@@ -41,7 +41,7 @@ public class Members {
      * @param online présence en ligne, renseignée uniquement pour un ami qui l’affiche, sinon null
      */
     public record Card(long id, String username, Integer age, String gender, String country, String bio,
-                       String photoUrl, boolean friend, Boolean online, boolean selfiePassed, boolean photoMatched) {}
+                       String photoUrl, boolean friend, Boolean online, boolean selfiePassed, boolean photoMatched, Integer pet) {}
 
     private final UserRepository users;
     private final ProfileRepository profiles;
@@ -115,6 +115,8 @@ public class Members {
         String photo = hasPhoto && (photoAllowed || friend || viewer == user.getId()) ? "/api/photo/" + user.getId() : null;
         Boolean online = friend && preferences.settings(user.getId()).showPresence() ? presence.online(user.getId()) : null;
         return new Card(user.getId(), user.getUsername(), age(user.getDateOfBirth()), user.getGender(), user.getCountry(),
-                profile == null ? null : profile.getBio(), photo, friend, online, user.selfiePassed(), user.photoMatched());
+                profile == null ? null : profile.getBio(), photo, friend, online, user.selfiePassed(), user.photoMatched(),
+                friend ? sql.query("select friend_pet from astral_accounts where owner=?",
+                        rs -> rs.next() ? rs.getObject(1,Integer.class) : null, user.getId()) : null);
     }
 }

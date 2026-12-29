@@ -51,6 +51,7 @@ class ProximityTypingPushTest {
         u.setPassword("hash");
         u.setRole(role);
         u.setStatus("active");
+        u.setDateOfBirth(java.time.LocalDate.of(1995, 2, 3));
         u.completeSelfie();
         u.setFirstName("Test");
         u.setLastName("User");

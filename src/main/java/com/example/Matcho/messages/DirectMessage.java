@@ -24,6 +24,9 @@ public class DirectMessage {
     private String body;
     private Instant sentAt;
     private Instant expiresAt;
+    private Integer moment;
+    public Integer getMoment() { return withdrawn() ? null : moment; }
+    void mark(int bits) { moment=bits==0 ? null : bits; }
     private Long replyTo;
     public Instant getExpiresAt() { return expiresAt; }
     public Long getReplyTo() { return replyTo; }
@@ -74,6 +77,7 @@ public class DirectMessage {
     }
 
     boolean withdrawn() { return withdrawnAt != null; }
+    public Instant getWithdrawnAt() { return withdrawnAt; }
 
     void hide(long member, Instant now) {
         if (member == sender && senderHiddenAt == null) senderHiddenAt = now;
@@ -101,19 +105,19 @@ public class DirectMessage {
     /** Projection de lecture qui réserve la traduction au destinataire. */
     public record View(Long id,long sender,long recipient,String body,Instant sentAt,Instant readAt,
                        String kind,String translation,String language,String clientId,Instant editedAt,
-                       java.util.List<MessageReaction.View> reactions, boolean canReact, String once, Long replyTo, Instant expiresAt) {}
+                       java.util.List<MessageReaction.View> reactions, boolean canReact, String once, Long replyTo, Instant expiresAt, Integer moment) {}
 
     View view(long member) { return view(member, java.util.List.of(), false); }
 
     /** Vue avec les réactions des deux participants (chargées par lot par l'appelant). */
     View view(long member, java.util.List<MessageReaction.View> reactions, boolean canReact) {
         if (withdrawn()) return new View(id, sender, recipient, "", sentAt, readAt,
-                "WITHDRAWN", null, null, null, editedAt, java.util.List.of(), false, null, null, expiresAt);
+                "WITHDRAWN", null, null, null, editedAt, java.util.List.of(), false, null, null, expiresAt, null);
         // Le lien d'une photo à vue unique n'est jamais exposé : elle ne s'obtient que par /open.
         return new View(id,sender,recipient,once() ? "" : body,sentAt,readAt,getKind(),
                 member==recipient?translatedBody:null,member==recipient?targetLanguage:null,
                 member==sender && giftReference!=null ? giftReference.substring(giftReference.lastIndexOf(':')+1) : null,
-                editedAt,reactions,canReact,onceState(Instant.now()),replyTo,expiresAt);
+                editedAt,reactions,canReact,onceState(Instant.now()),replyTo,expiresAt,moment);
     }
 
     /**

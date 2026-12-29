@@ -15,6 +15,8 @@ public class Journey {
     public int frame = -1;
     public int xp, today, crystals, visits, sign, mode, weeklyTasks, weeklyQuiz, weeklyCare;
     public String nickname = "", destination = "", equipped = "", intent = "";
+    public boolean shareWithFriends, explainSharing;
+    public boolean petGestures = true;
     public boolean hatched, hidden, privateLikes, showPet, showBadge;
     public Set<String> done = new LinkedHashSet<>(), explored = new LinkedHashSet<>(),
         weeklyPlaces = new LinkedHashSet<>(), weekly = new LinkedHashSet<>(),
@@ -138,6 +140,8 @@ public class Journey {
             case "mode" -> { require(value.matches("[012]")); mode = Integer.parseInt(value); }
             case "visibility" -> { require(value.matches("[01]")); privateLikes = value.equals("0"); }
             case "showBadge" -> { require(value.matches("[01]")); showBadge = value.equals("1"); }
+            case "petGestures" -> { require(value.matches("[01]")); petGestures = value.equals("1"); }
+            case "shareWithFriends" -> { require(value.matches("[01]")); shareWithFriends = value.equals("1"); explainSharing = false; }
             case "showPet" -> { require(value.matches("[01]")); showPet = value.equals("1"); }
             case "intent" -> {
                 require(Set.of("", "Relation sérieuse", "Rencontre", "Amitié", "Découverte culturelle", "Discuter", "Au feeling").contains(value));

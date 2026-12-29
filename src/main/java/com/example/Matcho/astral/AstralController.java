@@ -19,7 +19,14 @@ class AstralAccount {
     @Column(nullable=false, columnDefinition="TEXT") String snapshot;
     Boolean privateLikes, showBadge;
     String intent;
-    Integer publicPet, chosenFrame;
+    Integer publicPet, chosenFrame, friendPet;
+    Instant lastGesture;
+    Boolean allowGestures;
+    /** Coup secret d'une manche de duo en attente de l'ami (chifoumi), effacé à la révélation. */
+    Long roundPeer;
+    String roundGame;
+    Integer roundMove;
+    Instant roundAt;
 }
 
 @Entity
@@ -56,6 +63,7 @@ public class AstralController {
             account = new AstralAccount();
             account.owner = id;
             state = new Journey();
+            state.shareWithFriends = state.explainSharing = member.companionDefault();
             state.sign = Journey.zodiac(member.getDateOfBirth());
         } else state = json.readValue(account.snapshot,Journey.class);
         long now = System.currentTimeMillis();
@@ -97,6 +105,8 @@ public class AstralController {
                 account.showBadge = state.showBadge;
                 account.intent = state.intent;
                 account.chosenFrame = state.frame < 0 ? null : state.frame;
+                account.allowGestures = state.petGestures;
+                account.friendPet = state.shareWithFriends ? state.sign : null;
                 account.publicPet = state.showPet && state.hatched ? state.sign : null;
                 if (!db.contains(account)) db.persist(account);
                 if (oldXp != state.xp || oldGems != state.crystals) {

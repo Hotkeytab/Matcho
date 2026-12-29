@@ -69,6 +69,11 @@ public class MatchingService {
     private final MatchDirectory directory;
     private final Duration timeout;
     private final Clock clock;
+    private org.springframework.context.ApplicationEventPublisher events = event -> {};
+
+    /** Publication des textes et signalements vers la détection « Présumé mineur ». */
+    @Autowired
+    void setEvents(org.springframework.context.ApplicationEventPublisher events) { this.events = events; }
 
     @Autowired
     MatchingService(Incidents incidents, @Value("${matcho.timeout-seconds:60}") int timeout, MatchDirectory directory) {
@@ -409,6 +414,7 @@ public class MatchingService {
         }
         try {
             incidents.save(new Incident(id, peer, reason));
+            events.publishEvent(new com.example.Matcho.safety.SafetyEvents.Reported(id, peer, reason));
         } finally {
             synchronized (this) {
                 reporting.remove(id);
@@ -434,8 +440,11 @@ public class MatchingService {
             throw new ResponseStatusException(BAD_REQUEST);
         if (signal.kind() == Kind.CAMERA && !"on".equals(signal.data()) && !"off".equals(signal.data()))
             throw new ResponseStatusException(BAD_REQUEST);
-        if (signal.kind() == Kind.TEXT)
+        if (signal.kind() == Kind.TEXT) {
             signal = new Signal(Kind.TEXT, com.example.Matcho.messages.MessageController.cleanText(signal.data()));
+            events.publishEvent(new com.example.Matcho.safety.SafetyEvents.TextAuthored(id, peer, signal.data(),
+                    com.example.Matcho.safety.SafetyTicket.Source.VIDEO_TEXT, null));
+        }
         Channel channel = channels.get(peer);
         if (channel != null) {
             if (!channel.offer(new Event("SIGNAL", room, null, signal)))

@@ -109,7 +109,7 @@ class UserControllerTest {
 
         mockMvc.perform(post("/api/users/register")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"username\": \"testuser\", \"password\": \"testpassphrase123\", \"email\": \"testuser@example.com\", \"phoneNumber\": \"1234567890\", \"coins\": 500, \"role\": {\"id\":99}, \"gender\": \"male\", \"firstName\": \"A\", \"lastName\": \"B\" }"))
+                .content("{ \"username\": \"testuser\", \"password\": \"testpassphrase123\", \"email\": \"testuser@example.com\", \"phoneNumber\": \"1234567890\", \"coins\": 500, \"role\": {\"id\":99}, \"gender\": \"male\", \"firstName\": \"A\", \"lastName\": \"B\", \"dateOfBirth\": \"1994-03-08\" }"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("testuser"));
 

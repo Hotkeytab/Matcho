@@ -158,7 +158,7 @@ public class InboxEvents {
         if (bridge!=null) bridge.publish(recipient,event,data);
         deliver(recipient,event,data);
         var push=pushes.getIfAvailable();
-        if (push!=null) push.signal(recipient,event);
+        if (push!=null && !event.startsWith("pet-")) push.signal(recipient,event);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
