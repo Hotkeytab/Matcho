@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import com.example.mymatchapp.ui.astral.canPlay
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -222,8 +223,16 @@ private fun NavItem(
 
 @Composable
 private fun CountBadge(count: Long, onGradient: Boolean, modifier: Modifier = Modifier) {
+    val bounce = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
+    val session = com.example.mymatchapp.ui.astral.LocalSky.current
+    androidx.compose.runtime.LaunchedEffect(count) {
+        if (session?.canPlay == true) {
+            bounce.snapTo(1.35f)
+            bounce.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .45f))
+        }
+    }
     Box(
-        modifier
+        modifier.graphicsLayer { scaleX = bounce.value; scaleY = bounce.value }
             .sizeIn(minWidth = 18.dp, minHeight = 18.dp)
             .background(if (onGradient) Color.White else MatchoRaspberryDeep, CircleShape)
             .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape)

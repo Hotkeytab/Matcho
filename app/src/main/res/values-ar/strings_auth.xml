@@ -67,7 +67,7 @@
     <string name="gender_male">رجل</string>
     <string name="gender_other">آخر</string>
     <string name="register_birth_date">تاريخ الميلاد</string>
-    <string name="register_under_18">يمكنك التسجيل، لكن الفيديو لن يُفتح إلا عند بلوغ 18 عامًا.</string>
+    <string name="register_under_18">Winek مخصص لمن بلغوا 18 عامًا فأكثر.</string>
     <plurals name="register_age">
         <item quantity="zero">%d عام</item>
         <item quantity="one">عام واحد</item>
@@ -106,6 +106,7 @@
     <string name="error_invalid">بيانات غير صالحة.</string>
     <string name="error_credentials">اسم المستخدم أو كلمة المرور أو الرمز غير صحيح.</string>
     <string name="error_forbidden">الوصول مرفوض.</string>
+    <string name="error_suspended">حسابك معلّق في انتظار مراجعة فريق Winek.</string>
     <string name="error_not_found">غير موجود.</string>
     <string name="error_minutes">%1$d د</string>
     <string name="error_hours_minutes">%1$d س %2$d د</string>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adult_gate_title">Winek مخصص لمن بلغوا 18 عامًا فأكثر</string>
+    <string name="adult_gate_missing">أدخل تاريخ ميلادك للمتابعة. لا يمكن تعديله بعد ذلك.</string>
+    <string name="adult_gate_minor">حسب تاريخ ميلادك، لم تبلغ 18 عامًا بعد. الرسائل والأصدقاء والمكالمات واللقاءات غير متاحة. يمكنك حذف حسابك أو تسجيل الخروج.</string>
+    <string name="adult_gate_declare">إدخال تاريخ ميلادي</string>
+    <string name="adult_gate_delete">حذف حسابي</string>
+    <string name="adult_gate_delete_title">هل تريد حذف حسابك؟</string>
+    <string name="adult_gate_delete_body">سيتم حذف حسابك وملفك الشخصي نهائيًا. لا يمكن التراجع عن ذلك.</string>
+    <string name="adult_gate_delete_confirm">حذف</string>
+</resources>

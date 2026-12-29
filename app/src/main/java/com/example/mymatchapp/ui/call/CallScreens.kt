@@ -108,7 +108,7 @@ fun OutgoingCallScreen(
         is OutgoingCallState.Over -> s.message
     }
     val kind = stringResource(if (voice) R.string.call_voice else R.string.call_video)
-    CallLayout(peer, "$kind · $status", modifier) {
+    CallLayout(peer, "$kind · $status", modifier, video = !voice) {
         RoundAction(Icons.Rounded.CallEnd, stringResource(R.string.video_hang_up), HangUpRed, hangUp)
     }
 }
@@ -152,7 +152,7 @@ fun IncomingCallOverlay(
 }
 
 @Composable
-private fun CallLayout(peer: MemberCard?, status: String, modifier: Modifier, actions: @Composable () -> Unit) {
+private fun CallLayout(peer: MemberCard?, status: String, modifier: Modifier, video: Boolean = false, actions: @Composable () -> Unit) {
     Box(modifier.fillMaxSize()) {
         AuroraBackground()
         Column(
@@ -160,7 +160,19 @@ private fun CallLayout(peer: MemberCard?, status: String, modifier: Modifier, ac
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.weight(0.6f))
-            RingingAvatar(peer)
+            Box(contentAlignment = Alignment.BottomCenter) {
+                RingingAvatar(peer)
+                val sky = com.example.mymatchapp.ui.astral.LocalSky.current
+                if (video && sky?.moments == true && sky.sky?.state?.let { !it.hidden && it.mode != 2 } == true) {
+                    val blink = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
+                    LaunchedEffect(Unit) {
+                        kotlinx.coroutines.delay(500)
+                        blink.animateTo(.12f, tween(120))
+                        blink.animateTo(1f, tween(160))
+                    }
+                    Text("📹", Modifier.graphicsLayer { scaleY = blink.value }, style = MaterialTheme.typography.headlineLarge)
+                }
+            }
             Spacer(Modifier.size(28.dp))
             Text(peer?.username ?: "…", style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
             Text(status, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

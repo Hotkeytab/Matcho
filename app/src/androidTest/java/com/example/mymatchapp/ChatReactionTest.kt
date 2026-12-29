@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.example.mymatchapp.data.social.DirectMessage
 import com.example.mymatchapp.data.social.effectiveReactions
 import com.example.mymatchapp.ui.chat.ChatContent
+import com.example.mymatchapp.ui.chat.ChatMoments
 import com.example.mymatchapp.ui.chat.ChatItem
 import com.example.mymatchapp.ui.chat.ChatUiState
 import com.example.mymatchapp.ui.theme.MyMatchappTheme
@@ -24,6 +25,105 @@ import androidx.compose.ui.semantics.getOrNull
 
 class ChatReactionTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun duoExplicitGestureOnly() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val other = context.getString(R.string.duo_other)
+        val sent = mutableListOf<String>()
+        val remote = mutableStateOf(true)
+        val motion = com.example.mymatchapp.ui.chat.DuoMotion()
+        compose.setContent {
+            MyMatchappTheme {
+                com.example.mymatchapp.ui.chat.CompanionPair(1 to 3, motion, false,
+                    if (remote.value) { code -> sent.add(code); Unit } else null)
+            }
+        }
+        // La mascotte de l'ami ne réagit à aucun toucher : le menu s'ouvre seulement depuis la mienne.
+        val left = compose.onNodeWithContentDescription(other, substring = true)
+        left.assertIsDisplayed().performTouchInput { click() }
+        compose.onNodeWithText(context.getString(R.string.duo_rose)).assertDoesNotExist()
+        val right = compose.onNodeWithContentDescription(context.getString(R.string.duo_mine), substring = true)
+        right.assertIsDisplayed().performTouchInput { click() }
+        compose.onNodeWithText(context.getString(R.string.duo_rose)).assertIsDisplayed()
+        assertEquals(emptyList<String>(),sent)
+        compose.onNodeWithText(context.getString(R.string.duo_rose)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("rose"),sent)
+        remote.value = false
+        right.performClick()
+        compose.onNodeWithText(context.getString(R.string.duo_rose)).assertDoesNotExist()
+        assertEquals(1,sent.size)
+    }
+
+    @Test fun incomingGestureOnlyInCorrectChat() {
+        val events = kotlinx.coroutines.flow.MutableSharedFlow<Pair<Long,String>>(extraBufferCapacity = 8)
+        val state = mutableStateOf(ChatUiState(loading = false,peer = MemberCard(2,"A",friend = true,pet = 3)))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            MyMatchappTheme {
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                val sky = androidx.compose.runtime.remember {
+                    com.example.mymatchapp.ui.astral.AstralSession(scope, { _, _ -> }) {
+                        com.example.mymatchapp.ui.astral.Sky(
+                            com.example.mymatchapp.ui.astral.Journey(shareWithFriends = true),1,1,0,emptyMap())
+                    }.apply { moments = true; act("visit") }
+                }
+                androidx.compose.foundation.layout.Box {
+                    ChatMoments(sky, state.value, 2L, false, petSignals = events)
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(600)
+        compose.runOnIdle { events.tryEmit(9L to "rose") }
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithText("🌹").assertDoesNotExist()
+        compose.runOnIdle { events.tryEmit(2L to "rose") }
+        compose.mainClock.advanceTimeBy(350)
+        compose.onNodeWithText("🌹").assertIsDisplayed()
+        state.value = state.value.copy(peer = MemberCard(2,"A",friend = true))
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithText("🌹").assertDoesNotExist()
+        compose.runOnIdle { events.tryEmit(2L to "rose") }
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithText("🌹").assertDoesNotExist()
+    }
+
+    @Test fun sharedMomentAndDismissal() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val title = context.getString(R.string.moments_hundred)
+        val message = DirectMessage(100, 2, 1, "Bonjour", moment = 2)
+        val state = mutableStateOf(ChatUiState(loading = false))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            MyMatchappTheme {
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                val sky = androidx.compose.runtime.remember {
+                    com.example.mymatchapp.ui.astral.AstralSession(scope, { _, _ -> }) {
+                        com.example.mymatchapp.ui.astral.Sky(
+                            com.example.mymatchapp.ui.astral.Journey(shareWithFriends = true), 1, 1, 0, emptyMap())
+                    }.apply { moments = true; act("visit") }
+                }
+                androidx.compose.foundation.layout.Box {
+                    ChatMoments(sky, state.value, 2L, false)
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(300)
+        state.value = ChatUiState(loading = false, items = listOf(ChatItem(message)), peer = MemberCard(2,"A",friend = true,pet = 3))
+        compose.mainClock.advanceTimeBy(700)
+        compose.onNodeWithText(title).assertIsDisplayed()
+        val left = compose.onNodeWithContentDescription(context.getString(R.string.duo_other), substring = true)
+        left.assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(3200)
+        compose.onNodeWithText(title).assertDoesNotExist()
+        state.value = state.value.copy(items = listOf(ChatItem(message.copy(readAt = "read"))))
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText(title).assertDoesNotExist()
+        left.assertIsDisplayed()
+        state.value = state.value.copy(peer = MemberCard(2,"A",friend = true))
+        compose.mainClock.advanceTimeBy(200)
+        left.assertDoesNotExist()
+    }
 
     @Test fun complimentsInGiftSheet() {
         val attempts = mutableListOf<String>()
@@ -160,6 +260,26 @@ class ChatReactionTest {
 
     private val photoAction = SemanticsMatcher("Agrandir") {
         it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == "Agrandir la photo de Alice"
+    }
+
+    @Test fun friendsTabsKeepSelectionAndRequestCount() {
+        compose.setContent {
+            MyMatchappTheme {
+                FriendsScreen(
+                    graph = FriendGraph(incoming = listOf(2L)),
+                    members = mapOf(2L to MemberCard(2, "Alice")),
+                    encounters = EncountersState(loaded = true, endReached = true),
+                    busy = emptySet(), onLoadEncounters = {}, onMessage = {},
+                    onCall = {}, onAnswer = { _, _ -> }, onCancel = {}, onFavorite = {},
+                )
+            }
+        }
+        fun tab(label: String) = compose.onNode(hasText(label) and hasClickAction())
+        tab("Amis").assertIsSelected()
+        for (label in listOf("Demandes", "Rencontres", "Amis")) {
+            tab(label).performClick().assertIsSelected().assertIsDisplayed()
+            compose.onNodeWithText("1", useUnmergedTree = true).assertIsDisplayed()
+        }
     }
 
     @Test fun encounterNeedsMutualHeartsAndPhotoCanClose() {

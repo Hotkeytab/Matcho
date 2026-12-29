@@ -1,0 +1,6 @@
+<resources>
+    <color name="winek_launch">#FFF6F0</color>
+    <color name="winek_icon_start">#FFD6E0</color>
+    <color name="winek_icon_end">#FFC7A6</color>
+    <bool name="winek_light_bars">true</bool>
+</resources>

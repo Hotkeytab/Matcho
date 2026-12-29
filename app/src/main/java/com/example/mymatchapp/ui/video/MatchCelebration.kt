@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.example.mymatchapp.data.api.MemberCard
 import com.example.mymatchapp.ui.components.GradientButton
 import com.example.mymatchapp.ui.home.Avatar
+import com.example.mymatchapp.ui.astral.canPlay
 import com.example.mymatchapp.ui.theme.LogoStyle
 import com.example.mymatchapp.ui.theme.MatchoAmber
 import com.example.mymatchapp.ui.theme.MatchoBlush
@@ -62,7 +63,7 @@ private data class Confetti(val x: Float, val speed: Float, val size: Float, val
  * dans un anneau dégradé avec un cœur battant.
  */
 @Composable
-fun MatchCelebration(peer: MemberCard, onContinue: () -> Unit) {
+fun MatchCelebration(peer: MemberCard, me: com.example.mymatchapp.data.api.Me? = null, onContinue: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val preview = LocalInspectionMode.current
     val entrance = remember { Animatable(if (preview) 1f else 0f) }
@@ -121,7 +122,20 @@ fun MatchCelebration(peer: MemberCard, onContinue: () -> Unit) {
                 translationY = (1f - e) * 200f
                 alpha = e.coerceIn(0f, 1f)
             }) {
-                Avatar(peer.username, size = 140.dp)
+                val sky = com.example.mymatchapp.ui.astral.LocalSky.current
+                if (me == null || sky?.canPlay != true) Avatar(peer.username, size = 140.dp)
+                else androidx.compose.foundation.layout.Row {
+                    for (side in listOf(-1, 1)) {
+                        com.example.mymatchapp.ui.components.MemberAvatar(
+                            if (side == -1) me.username else peer.username,
+                            if (side == -1) me.photoUrl else peer.photoUrl, 104.dp,
+                            Modifier.graphicsLayer {
+                                val angle = (1 - entrance.value) * 3.14f
+                                translationX = side * (44.dp.toPx() * kotlin.math.cos(angle) - 52.dp.toPx())
+                                translationY = side * 48.dp.toPx() * kotlin.math.sin(angle)
+                            })
+                    }
+                }
                 Box(
                     Modifier
                         .size(48.dp)
@@ -129,6 +143,25 @@ fun MatchCelebration(peer: MemberCard, onContinue: () -> Unit) {
                         .background(MatchoGradients.brand(), androidx.compose.foundation.shape.CircleShape),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Rounded.Favorite, null, tint = Color.White) }
+            }
+            val companion = com.example.mymatchapp.ui.astral.LocalSky.current
+            if (me != null && companion?.canPlay == true) {
+                val same = peer.pet != null && peer.pet == companion.sky?.state?.sign
+                val abroad = !peer.country.isNullOrBlank() && !me.country.isNullOrBlank() && peer.country != me.country
+                if (same || abroad) {
+                    Box(Modifier.size(158.dp, 44.dp), contentAlignment = Alignment.Center) {
+                        if (same) com.example.mymatchapp.ui.astral.StarMap(Modifier.fillMaxSize(), peer.pet!!)
+                        else {
+                            Text("🌍", style = MaterialTheme.typography.headlineSmall)
+                            Text("✈️", Modifier.graphicsLayer {
+                                val k = fall.value
+                                translationX = (k - .5f) * 142.dp.toPx()
+                                translationY = -kotlin.math.sin(k * 3.14f) * 17.dp.toPx()
+                                rotationZ = 50f * k
+                            })
+                        }
+                    }
+                }
             }
             Text(
                 stringResource(R.string.match_body, peer.username),

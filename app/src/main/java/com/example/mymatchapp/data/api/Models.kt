@@ -157,6 +157,7 @@ data class Me(
     val selfiePassed: Boolean = false,
     val photoMatched: Boolean = false,
     val matchoCode: String? = null,
+    val joinedOn: String? = null,
 )
 
 /** Fiche publique d'un membre (GET /api/members/{id}, champ peer de MATCHED). */
@@ -173,6 +174,7 @@ data class MemberCard(
     val photoMatched: Boolean = false,
     val friend: Boolean = false,
     val online: Boolean? = null,
+    val pet: Int? = null,
 )
 
 /** Corps d'erreur : {"errors":[...]} pour l'inscription, format Spring par défaut sinon. */

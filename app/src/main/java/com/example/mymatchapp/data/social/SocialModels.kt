@@ -29,6 +29,7 @@ data class DirectMessage(
     val once: String? = null,
     val replyTo: Long? = null,
     val expiresAt: String? = null,
+    val moment: Int? = null,
 ) {
     /** Photo à vue unique encore ouvrable (un envoi local sans état compte comme prêt). */
     val onceReady: Boolean get() = kind == ONCE && (once == null || once == ONCE_READY)

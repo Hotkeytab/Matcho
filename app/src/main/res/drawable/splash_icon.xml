@@ -1,21 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Icône de démarrage : pastille dégradée de l'icône avec la caméra, dans le cercle de 192 dp sur 288 dp. -->
+<!-- Zone de sécurité circulaire de 192 dp au centre du canevas système. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="160dp"
-        android:height="160dp"
-        android:gravity="center">
-        <shape android:shape="oval">
-            <gradient
-                android:angle="315"
-                android:centerColor="@color/matcho_raspberry_deep"
-                android:endColor="@color/matcho_ember"
-                android:startColor="@color/matcho_raspberry" />
-        </shape>
-    </item>
-    <item
-        android:width="160dp"
-        android:height="160dp"
-        android:drawable="@drawable/ic_launcher_foreground"
-        android:gravity="center" />
+    <item android:width="288dp" android:height="288dp" android:drawable="@android:color/transparent" />
+    <item android:width="150dp" android:height="150dp" android:gravity="center"
+        android:drawable="@drawable/winek_logo" />
 </layer-list>

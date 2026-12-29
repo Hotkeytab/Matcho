@@ -126,7 +126,8 @@ class AuthViewModel(
         throw when (e.code) {
             400 -> ApiException(400, listOf(AppText.get(R.string.google_error_profile)))
             401 -> ApiException(400, listOf(AppText.get(R.string.google_error_refused)))
-            403 -> ApiException(400, listOf(AppText.get(R.string.google_error_password_only)))
+            403 -> if (e.restriction == "suspended") e
+                else ApiException(400, listOf(AppText.get(R.string.google_error_password_only)))
             409 -> ApiException(400, listOf(if (_google.value != null) AppText.get(R.string.google_error_username_taken)
                 else AppText.get(R.string.google_error_linked_elsewhere)))
             503 -> ApiException(400, listOf(AppText.get(R.string.google_error_server_off)))
@@ -175,6 +176,14 @@ class AuthViewModel(
         }
     }
 
+    /** Suppression définitive : oublier l'appareil pour les notifications, supprimer, puis effacer la session locale. */
+    fun deleteAccount() = act {
+        val me = (_state.value as? SessionState.SignedIn)?.me ?: return@act
+        runCatching { beforeLogout() }
+        api.deleteAccount(me.id)
+        session.close()
+    }
+
     fun clearMessages() = _action.update { it.copy(error = null, info = null) }
 
     private fun act(block: suspend () -> Unit) {
@@ -206,7 +215,7 @@ fun Throwable.toUserMessage(): String = when (this) {
     is ApiException -> when (code) {
         400 -> details.takeIf { it.isNotEmpty() }?.joinToString("\n") ?: AppText.get(R.string.error_invalid)
         401 -> AppText.get(R.string.error_credentials)
-        403 -> AppText.get(R.string.error_forbidden)
+        403 -> if (restriction == "suspended") AppText.get(R.string.error_suspended) else AppText.get(R.string.error_forbidden)
         404 -> AppText.get(R.string.error_not_found)
         409 -> if (retrySeconds != null) {
             val minutes = (retrySeconds.coerceAtMost(86_400L) + 59) / 60

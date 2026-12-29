@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Même longueur d’onde : 30 questions, même ordre dans toutes les langues (le serveur transmet le numéro). -->
+<resources>
+    <string-array name="duo_wave_q">
+        <item>قهوة أم شاي؟</item>
+        <item>شاطئ أم جبل؟</item>
+        <item>قط أم كلب؟</item>
+        <item>حلو أم مالح؟</item>
+        <item>الصباح أم المساء؟</item>
+        <item>فيلم أم مسلسل؟</item>
+        <item>بيتزا أم كسكسي؟</item>
+        <item>المدينة أم الريف؟</item>
+        <item>الصيف أم الشتاء؟</item>
+        <item>كتاب أم بودكاست؟</item>
+        <item>البحر أم المسبح؟</item>
+        <item>الخروج أم البقاء في البيت؟</item>
+        <item>مكالمة أم رسالة؟</item>
+        <item>رحلة منظمة أم مغامرة؟</item>
+        <item>شوكولاتة أم فانيليا؟</item>
+        <item>الشروق أم الغروب؟</item>
+        <item>موسيقى هادئة أم حماسية؟</item>
+        <item>ألعاب فيديو أم ألعاب طاولة؟</item>
+        <item>الطائرة أم القطار؟</item>
+        <item>الطبخ أم المطعم؟</item>
+        <item>صور أم ذكريات في البال؟</item>
+        <item>رياضة أم قيلولة؟</item>
+        <item>ورود أم شوكولاتة؟</item>
+        <item>الصحراء أم الغابة؟</item>
+        <item>المطر أم الشمس؟</item>
+        <item>سيلفي أم منظر طبيعي؟</item>
+        <item>فطور متأخر أم عشاء؟</item>
+        <item>رسالة أم مفاجأة؟</item>
+        <item>الرقص أم الغناء؟</item>
+        <item>النجوم أم الألعاب النارية؟</item>
+    </string-array>
+    <string-array name="duo_wave_a">
+        <item>☕ قهوة</item>
+        <item>🏖️ شاطئ</item>
+        <item>🐱 قط</item>
+        <item>🍰 حلو</item>
+        <item>🌅 الصباح</item>
+        <item>🎬 فيلم</item>
+        <item>🍕 بيتزا</item>
+        <item>🏙️ المدينة</item>
+        <item>☀️ الصيف</item>
+        <item>📚 كتاب</item>
+        <item>🌊 البحر</item>
+        <item>🎉 الخروج</item>
+        <item>📞 مكالمة</item>
+        <item>🗺️ منظمة</item>
+        <item>🍫 شوكولاتة</item>
+        <item>🌄 الشروق</item>
+        <item>🎻 هادئة</item>
+        <item>🎮 فيديو</item>
+        <item>✈️ الطائرة</item>
+        <item>🧑‍🍳 الطبخ</item>
+        <item>📸 صور</item>
+        <item>🏃 رياضة</item>
+        <item>💐 ورود</item>
+        <item>🏜️ الصحراء</item>
+        <item>🌧️ المطر</item>
+        <item>🤳 سيلفي</item>
+        <item>🥐 فطور متأخر</item>
+        <item>💌 رسالة</item>
+        <item>💃 الرقص</item>
+        <item>✨ النجوم</item>
+    </string-array>
+    <string-array name="duo_wave_b">
+        <item>🍵 شاي</item>
+        <item>🏔️ جبل</item>
+        <item>🐶 كلب</item>
+        <item>🥨 مالح</item>
+        <item>🌙 المساء</item>
+        <item>📺 مسلسل</item>
+        <item>🥘 كسكسي</item>
+        <item>🌾 الريف</item>
+        <item>❄️ الشتاء</item>
+        <item>🎧 بودكاست</item>
+        <item>🏊 المسبح</item>
+        <item>🛋️ البيت</item>
+        <item>💬 رسالة</item>
+        <item>🎒 مغامرة</item>
+        <item>🍦 فانيليا</item>
+        <item>🌇 الغروب</item>
+        <item>🥁 حماسية</item>
+        <item>🎲 طاولة</item>
+        <item>🚆 القطار</item>
+        <item>🍽️ المطعم</item>
+        <item>🧠 ذكريات</item>
+        <item>😴 قيلولة</item>
+        <item>🍫 شوكولاتة</item>
+        <item>🌲 الغابة</item>
+        <item>☀️ الشمس</item>
+        <item>🏞️ منظر</item>
+        <item>🍝 عشاء</item>
+        <item>🎁 مفاجأة</item>
+        <item>🎤 الغناء</item>
+        <item>🎆 ألعاب نارية</item>
+    </string-array>
+</resources>

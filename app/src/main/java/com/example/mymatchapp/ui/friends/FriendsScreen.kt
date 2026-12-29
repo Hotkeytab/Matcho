@@ -5,7 +5,14 @@ package com.example.mymatchapp.ui.friends
 import com.example.mymatchapp.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.rounded.Call
-import com.example.mymatchapp.ui.components.surfaceEdge
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
+import com.example.mymatchapp.ui.theme.MatchoGradients
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import com.example.mymatchapp.ui.components.highlightEdge
 import androidx.compose.foundation.border
 import com.example.mymatchapp.ui.theme.coin
@@ -21,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import com.example.mymatchapp.ui.theme.MatchoGradients
 import com.example.mymatchapp.ui.theme.lettering
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -151,27 +157,7 @@ fun FriendsScreen(
                     stringResource(if (grid) R.string.friends_show_list else R.string.friends_show_grid), tint = MaterialTheme.colorScheme.primary)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp))
-            .border(surfaceEdge(), RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)).padding(4.dp).selectableGroup()) {
-            labels.forEachIndexed { index, (label, icon) ->
-                val selected = tab == index
-                val tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
-                        .then(if (selected) Modifier.background(MatchoGradients.brand())
-                            .border(1.25.dp, highlightEdge(), RoundedCornerShape(20.dp)) else Modifier)
-                        .selectable(selected, role = Role.Tab, onClick = { tab = index }).padding(vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    BadgedBox(badge = {
-                        if (index == 1 && graph.incoming.isNotEmpty()) Badge { Text("${graph.incoming.size}") }
-                    }) { Icon(icon, null, Modifier.size(22.dp), tint = tint) }
-                    Text(label, style = MaterialTheme.typography.labelMedium, color = tint, textAlign = TextAlign.Center)
-                }
-            }
-        }
+        FriendsTabs(labels, tab, graph.incoming.size) { tab = it }
         if (tab == 0) search()
         AnimatedContent(
             tab,
@@ -183,9 +169,10 @@ fun FriendsScreen(
             modifier = Modifier.weight(1f),
         ) { current ->
             // Sans cadre, comme Messages. Grille : cases adaptatives ; liste : une colonne avec séparateurs.
+            PullGreeting { gesture ->
             LazyVerticalGrid(
                 columns = if (grid) GridCells.Adaptive(150.dp) else GridCells.Fixed(1),
-                modifier = Modifier.fillMaxSize(),
+                modifier = gesture.fillMaxSize(),
                 contentPadding = com.example.mymatchapp.ui.shell.LocalTabBarInset.current.let { bar ->
                     if (grid) PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + bar)
                     else PaddingValues(top = 8.dp, bottom = 8.dp + bar)
@@ -197,6 +184,61 @@ fun FriendsScreen(
                     0 -> friendsTab(graph.friends, members, grid, onMessage, onCall, onVoiceCall)
                     1 -> requestsTab(graph, members, busy, grid, onAnswer, onCancel)
                     else -> encountersTab(encounters, members, graph, busy, grid, onFavorite, onMessage, onFilterEncounters, onMoreEncounters) { premium = true }
+                }
+            }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FriendsTabs(
+    labels: List<Pair<String, ImageVector>>,
+    current: Int,
+    requests: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val selectedBrush = remember { MatchoGradients.brand() }
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp)) {
+        // Le fond commence sous le sommet du disque, sans rogner son ombre.
+        Box(Modifier.matchParentSize().padding(top = 14.dp)
+            .shadow(8.dp, CircleShape, ambientColor = Color(0xFF812043), spotColor = Color(0xFF812043))
+            .background(colors.surfaceContainerLowest, CircleShape))
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            labels.forEachIndexed { index, (label, icon) ->
+                val selected = index == current
+                val active = animateFloatAsState(
+                    if (selected) 1f else 0f, tween(220), label = "friendsTabLift",
+                )
+                val tint = if (selected) colors.primary else colors.onSurfaceVariant
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(32.dp))
+                        .selectable(selected, role = Role.Tab, onClick = { onSelect(index) })
+                        .padding(top = 2.dp, bottom = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.matchParentSize().graphicsLayer {
+                            alpha = active.value
+                            scaleX = active.value
+                            scaleY = active.value
+                            translationY = (1f - active.value) * 8.dp.toPx()
+                        }.shadow(7.dp, CircleShape, spotColor = MatchoGradients.BrandStrong.first())
+                            .background(selectedBrush, CircleShape)
+                            .border(1.dp, highlightEdge(), CircleShape))
+                        BadgedBox(
+                            modifier = Modifier.graphicsLayer {
+                                translationY = (1f - active.value) * 8.dp.toPx()
+                            },
+                            badge = { if (index == 1 && requests > 0) Badge { Text("$requests") } },
+                        ) {
+                            Icon(icon, null, Modifier.size(24.dp), tint = if (selected) Color.White else tint)
+                        }
+                    }
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = tint,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center)
                 }
             }
         }

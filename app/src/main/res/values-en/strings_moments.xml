@@ -1,0 +1,21 @@
+<resources>
+    <string name="moments_title">Animated moments</string>
+    <string name="moments_detail">Little scenes in chats and when you meet someone</string>
+    <string name="moments_first">First message!</string>
+    <string name="moments_hundred">100 messages together!</string>
+    <string name="moments_voice">First voice message!</string>
+    <string name="moments_birthday">Happy birthday!</string>
+    <string name="moments_anniversary">Another year on Winek!</string>
+    <string name="moments_back">Welcome back!</string>
+    <string name="moments_offline">Connection lost</string>
+    <string name="moments_connected">Back online!</string>
+    <string name="moments_request">New friend request</string>
+    <string name="moments_friends">You’re friends!</string>
+    <string name="moments_open">View requests</string>
+    <string name="moments_later">Later</string>
+    <string name="moments_hello">Say hello</string>
+    <string name="moments_level">Level up!</string>
+    <string name="moments_welcome">Welcome to Winek!</string>
+    <string name="moments_call">See you soon!</string>
+    <string name="moments_share">Share my companion with friends</string>
+</resources>

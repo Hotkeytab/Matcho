@@ -1,0 +1,21 @@
+<resources>
+    <string name="moments_title">لحظات متحركة</string>
+    <string name="moments_detail">مشاهد قصيرة في المحادثات وعند التعارف</string>
+    <string name="moments_first">أول رسالة!</string>
+    <string name="moments_hundred">١٠٠ رسالة معًا!</string>
+    <string name="moments_voice">أول رسالة صوتية!</string>
+    <string name="moments_birthday">عيد ميلاد سعيد!</string>
+    <string name="moments_anniversary">عام آخر على واينك!</string>
+    <string name="moments_back">أهلًا بعودتك!</string>
+    <string name="moments_offline">انقطع الاتصال</string>
+    <string name="moments_connected">عدنا للاتصال!</string>
+    <string name="moments_request">طلب صداقة جديد</string>
+    <string name="moments_friends">أصبحتما صديقين!</string>
+    <string name="moments_open">عرض الطلبات</string>
+    <string name="moments_later">لاحقًا</string>
+    <string name="moments_hello">قل مرحبًا</string>
+    <string name="moments_level">مستوى جديد!</string>
+    <string name="moments_welcome">مرحبًا بك في واينك!</string>
+    <string name="moments_call">إلى اللقاء!</string>
+    <string name="moments_share">مشاركة رفيقي مع أصدقائي</string>
+</resources>

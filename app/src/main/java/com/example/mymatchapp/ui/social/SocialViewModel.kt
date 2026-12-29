@@ -152,8 +152,9 @@ class SocialViewModel internal constructor(
         hub.refreshFriends()
     }
 
-    fun answer(peer: Long, accept: Boolean) = act(peer, if (accept) AppText.get(R.string.toast_now_friends) else null) {
+    fun answer(peer: Long, accept: Boolean, confirmed: () -> Unit = {}) = act(peer, if (accept) AppText.get(R.string.toast_now_friends) else null) {
         api.answerFriend(peer, accept)
+        confirmed()
         hub.refreshFriends()
     }
 

@@ -178,6 +178,18 @@ class ChatViewModel(
     private val _state = MutableStateFlow(ChatUiState(peer = hub.members.value[peerId]))
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
 
+    // Aucune reprise de la valeur en cache en cas de retrait ou d’échec.
+    internal suspend fun sharedPet(): Int? = try {
+        api.members(listOf(peerId)).firstOrNull { it.id == peerId && it.friend }?.pet
+    } catch (cancel: kotlinx.coroutines.CancellationException) {
+        throw cancel
+    } catch (_: Exception) { null }
+
+    internal val petSignals = hub.petSignals
+    internal suspend fun sendGesture(action: String) {
+        api.send("POST", "/api/astral/gestures/$peerId/$action", owner = myId)
+    }
+
     val recorder = VoiceRecorder()
     private var recordJob: Job? = null
     private var player: MediaPlayer? = null

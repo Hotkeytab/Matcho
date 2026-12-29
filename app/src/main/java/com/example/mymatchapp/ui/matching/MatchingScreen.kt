@@ -1,5 +1,7 @@
 package com.example.mymatchapp.ui.matching
 
+import com.example.mymatchapp.ui.astral.canPlay
+
 
 import com.example.mymatchapp.ui.i18n.AppText
 import com.example.mymatchapp.R
@@ -103,12 +105,21 @@ internal fun MatchingScreen(
         load()
     }
     fun drop(id: Long) { cards = cards.filterNot { it.id == id } }
+    val companion = com.example.mymatchapp.ui.astral.LocalSky.current
+    var flying by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(flying) {
+        if (flying != null) { kotlinx.coroutines.delay(1050); flying = null }
+    }
     suspend fun decide(card: DatingCard, action: Choice, photo: GalleryImage?): Boolean {
         if (busy) return false
         busy = true
         error = null
         try {
             val result = api.choose(card, action, photo)
+            if (action == Choice.LIKE && companion?.canPlay == true) {
+                companion.react("love")
+                if (!result.matched) flying = card.id
+            }
             if (action == Choice.PASS || action == Choice.LIKE || (saved && !result.card.saved)) {
                 drop(card.id)
                 if (result.matched) {
@@ -215,8 +226,21 @@ internal fun MatchingScreen(
                 }
             }
         }
+        flying?.let { id ->
+            androidx.compose.runtime.key(id) {
+                val t = remember { androidx.compose.animation.core.Animatable(0f) }
+                LaunchedEffect(Unit) { t.animateTo(1f, androidx.compose.animation.core.tween(1000)) }
+                Text("💗",Modifier.align(Alignment.Center).graphicsLayer {
+                    translationY = (0.32f - t.value * .66f) * 650.dp.toPx()
+                    translationX = 56.dp.toPx() * kotlin.math.sin(t.value * 5)
+                    alpha = 1 - t.value
+                    scaleX = 1 + t.value
+                    scaleY = scaleX
+                }, style = MaterialTheme.typography.displaySmall)
+            }
+        }
         match?.let { peer ->
-            MatchCelebration(MemberCard(peer.id, peer.username, friend = true)) { match = null }
+            MatchCelebration(MemberCard(peer.id, peer.username, country = peer.country, friend = true, pet = peer.pet), me) { match = null }
             TextButton(onClick = { match = null; onChat(peer.id) }, modifier = Modifier.align(Alignment.TopEnd)) {
                 Text(stringResource(R.string.matching_write_to, peer.username), color = Color.White)
             }

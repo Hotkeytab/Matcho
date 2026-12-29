@@ -40,7 +40,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.mymatchapp.ui.auth.AdultGate
 import com.example.mymatchapp.ui.auth.AuthFlow
+import com.example.mymatchapp.ui.auth.isAdult
 import com.example.mymatchapp.ui.auth.AuthViewModel
 import com.example.mymatchapp.ui.auth.SessionState
 import com.example.mymatchapp.ui.components.AuroraBackground
@@ -171,7 +173,14 @@ fun MatchoApp(vm: AuthViewModel = viewModel(factory = AuthViewModel.Factory)) {
                 }
 
                 // L'application connectée gère elle-même les marges système (vidéo bord à bord).
-                is SessionState.SignedIn -> MainShell(
+                // Réservé aux 18 ans et plus : sans majorité déclarée, ni onglets ni social (refusés par le serveur).
+                is SessionState.SignedIn -> if (!s.me.isAdult()) AdultGate(
+                    me = s.me,
+                    action = action,
+                    onRefreshMe = vm::loadMe,
+                    onDelete = vm::deleteAccount,
+                    onLogout = vm::logout,
+                ) else MainShell(
                     me = s.me,
                     finishTutorial = finishTutorial,
                     action = action,

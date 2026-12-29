@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Même longueur d’onde : 30 questions, même ordre dans toutes les langues (le serveur transmet le numéro). -->
+<resources>
+    <string-array name="duo_wave_q">
+        <item>Coffee or tea?</item>
+        <item>Beach or mountains?</item>
+        <item>Cat or dog?</item>
+        <item>Sweet or savory?</item>
+        <item>Morning or night?</item>
+        <item>Movie or series?</item>
+        <item>Pizza or couscous?</item>
+        <item>City or countryside?</item>
+        <item>Summer or winter?</item>
+        <item>Book or podcast?</item>
+        <item>Sea or pool?</item>
+        <item>Go out or stay in?</item>
+        <item>Call or text?</item>
+        <item>Planned trip or adventure?</item>
+        <item>Chocolate or vanilla?</item>
+        <item>Sunrise or sunset?</item>
+        <item>Calm music or upbeat?</item>
+        <item>Video games or board games?</item>
+        <item>Plane or train?</item>
+        <item>Cook or eat out?</item>
+        <item>Photos or memories?</item>
+        <item>Sport or nap?</item>
+        <item>Flowers or chocolates?</item>
+        <item>Desert or forest?</item>
+        <item>Rain or sun?</item>
+        <item>Selfie or landscape?</item>
+        <item>Brunch or dinner?</item>
+        <item>Letter or surprise?</item>
+        <item>Dance or sing?</item>
+        <item>Stars or fireworks?</item>
+    </string-array>
+    <string-array name="duo_wave_a">
+        <item>☕ Coffee</item>
+        <item>🏖️ Beach</item>
+        <item>🐱 Cat</item>
+        <item>🍰 Sweet</item>
+        <item>🌅 Morning</item>
+        <item>🎬 Movie</item>
+        <item>🍕 Pizza</item>
+        <item>🏙️ City</item>
+        <item>☀️ Summer</item>
+        <item>📚 Book</item>
+        <item>🌊 Sea</item>
+        <item>🎉 Go out</item>
+        <item>📞 Call</item>
+        <item>🗺️ Planned</item>
+        <item>🍫 Chocolate</item>
+        <item>🌄 Sunrise</item>
+        <item>🎻 Calm</item>
+        <item>🎮 Video</item>
+        <item>✈️ Plane</item>
+        <item>🧑‍🍳 Cook</item>
+        <item>📸 Photos</item>
+        <item>🏃 Sport</item>
+        <item>💐 Flowers</item>
+        <item>🏜️ Desert</item>
+        <item>🌧️ Rain</item>
+        <item>🤳 Selfie</item>
+        <item>🥐 Brunch</item>
+        <item>💌 Letter</item>
+        <item>💃 Dance</item>
+        <item>✨ Stars</item>
+    </string-array>
+    <string-array name="duo_wave_b">
+        <item>🍵 Tea</item>
+        <item>🏔️ Mountains</item>
+        <item>🐶 Dog</item>
+        <item>🥨 Savory</item>
+        <item>🌙 Night</item>
+        <item>📺 Series</item>
+        <item>🥘 Couscous</item>
+        <item>🌾 Countryside</item>
+        <item>❄️ Winter</item>
+        <item>🎧 Podcast</item>
+        <item>🏊 Pool</item>
+        <item>🛋️ Stay in</item>
+        <item>💬 Text</item>
+        <item>🎒 Adventure</item>
+        <item>🍦 Vanilla</item>
+        <item>🌇 Sunset</item>
+        <item>🥁 Upbeat</item>
+        <item>🎲 Board</item>
+        <item>🚆 Train</item>
+        <item>🍽️ Eat out</item>
+        <item>🧠 Memories</item>
+        <item>😴 Nap</item>
+        <item>🍫 Chocolates</item>
+        <item>🌲 Forest</item>
+        <item>☀️ Sun</item>
+        <item>🏞️ Landscape</item>
+        <item>🍝 Dinner</item>
+        <item>🎁 Surprise</item>
+        <item>🎤 Sing</item>
+        <item>🎆 Fireworks</item>
+    </string-array>
+</resources>

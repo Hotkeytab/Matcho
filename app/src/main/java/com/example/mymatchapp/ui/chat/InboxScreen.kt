@@ -69,6 +69,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import com.example.mymatchapp.ui.astral.canPlay
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -398,7 +400,14 @@ private fun EmptyInbox(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Icon(Icons.Rounded.ChatBubbleOutline, null, Modifier.padding(24.dp).size(48.dp), tint = MaterialTheme.colorScheme.primary)
+            if (com.example.mymatchapp.ui.astral.LocalSky.current?.canPlay == true) {
+                val angle = remember { androidx.compose.animation.core.Animatable(-20f) }
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    angle.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = .25f))
+                }
+                Text("📬", Modifier.padding(24.dp).graphicsLayer { rotationZ = angle.value },
+                    style = MaterialTheme.typography.displaySmall)
+            } else Icon(Icons.Rounded.ChatBubbleOutline, null, Modifier.padding(24.dp).size(48.dp), tint = MaterialTheme.colorScheme.primary)
         }
         Text(stringResource(R.string.inbox_empty_title), style = MaterialTheme.typography.titleLarge)
         Text(

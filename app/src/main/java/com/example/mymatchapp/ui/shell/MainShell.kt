@@ -1,5 +1,7 @@
 package com.example.mymatchapp.ui.shell
 
+import com.example.mymatchapp.ui.astral.SocialMoments
+
 import com.example.mymatchapp.ui.i18n.AppText
 import com.example.mymatchapp.R
 import androidx.compose.ui.res.stringResource
@@ -359,9 +361,10 @@ fun MainShell(
                                     onCall = { push(if (me.selfiePassed) Route.OutgoingCall(it) else Route.Selfie) },
                                     onVoiceCall = { push(if (me.selfiePassed) Route.OutgoingCall(it, voice = true) else Route.Selfie) },
                                     onAnswer = { peer, accept ->
-                                        social.answer(peer, accept)
-                                        // Refus : lunettes de parrain ; acceptation : une belle histoire s'annonce.
-                                        astral.invitation(accept, members[peer]?.username)
+                                        social.answer(peer, accept) {
+                                            if (!astral.paused && astral.sky?.state?.hidden == false)
+                                                astral.invitation(accept, members[peer]?.username)
+                                        }
                                     },
                                     onCancel = social::remove,
                                     onFavorite = social::toggleFavorite,
@@ -508,6 +511,13 @@ fun MainShell(
                 })
         }
         // Sonnerie entrante par-dessus tout (sauf pendant une vidéo ou un appel sortant).
+        SocialMoments(astral, me, graph, hub.friendMoments, members,
+            top == Route.Tabs && ring == null && finishTutorial == null, inVideo) { peer ->
+            if (peer == null) tabIndex = Tab.Friends.ordinal else push(Route.Chat(peer))
+        }
+        if (top == Route.Tabs && ring == null && finishTutorial == null && astral.sky?.state?.explainSharing == true) {
+            com.example.mymatchapp.ui.astral.SharingNotice(astral)
+        }
         val incoming = ring
         AnimatedVisibility(
             visible = incoming != null && !inVideo && top !is Route.OutgoingCall,

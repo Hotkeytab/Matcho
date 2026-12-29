@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adult_gate_title">Winek est réservé aux 18 ans et plus</string>
+    <string name="adult_gate_missing">Indique ta date de naissance pour continuer. Elle ne pourra plus être modifiée ensuite.</string>
+    <string name="adult_gate_minor">D\'après ta date de naissance, tu n\'as pas encore 18 ans. Les messages, amis, appels et rencontres ne sont pas disponibles. Tu peux supprimer ton compte ou te déconnecter.</string>
+    <string name="adult_gate_declare">Indiquer ma date de naissance</string>
+    <string name="adult_gate_delete">Supprimer mon compte</string>
+    <string name="adult_gate_delete_title">Supprimer ton compte ?</string>
+    <string name="adult_gate_delete_body">Ton compte et ton profil seront supprimés définitivement. Cette action est irréversible.</string>
+    <string name="adult_gate_delete_confirm">Supprimer</string>
+</resources>

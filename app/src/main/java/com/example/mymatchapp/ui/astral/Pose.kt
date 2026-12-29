@@ -61,6 +61,7 @@ internal fun poseAt(seconds: Float, mood: String, progress: Float): Pose {
     val sleepy = if (mood=="sleep") 1f else 0f
     val bounce = when (mood) {
         "love","match","wow","care","level","like","mail" -> beat(p,.09f,.43f)+.46f*beat(p,.47f,.71f)
+        "sneeze" -> .8f*beat(p,.47f,.65f)
         "land" -> .45f*beat(p,.08f,.3f)
         "haha" -> abs(wave(3*p))*beat(p,0f,1f)
         "drag" -> .4f
@@ -74,6 +75,7 @@ internal fun poseAt(seconds: Float, mood: String, progress: Float): Pose {
         else -> 0f
     }
     val squash = when (mood) {
+        "sneeze" -> beat(p,.19f,.5f) + .75f*beat(p,.65f,.85f)
         "land" -> beat(p,0f,.13f)
         "love","match","wow","care","level","like","mail" -> beat(p,0f,.13f)+beat(p,.38f,.51f)
         "sad" -> beat(p,0f,1f)
@@ -81,6 +83,7 @@ internal fun poseAt(seconds: Float, mood: String, progress: Float): Pose {
     }
     val step = run*wave(6*p) + dance*wave(4*p) + .5f*boogie*wave(6*p)
     val tilt = when (mood) {
+        "sneeze" -> -14f*beat(p,.2f,.47f)+22f*beat(p,.48f,.78f)
         "sad" -> 16f*beat(p,0f,1f)
         "drag" -> 15f*wave(t*.8f)
         "angry" -> 9f*wave(4*p)*beat(p,0f,1f)

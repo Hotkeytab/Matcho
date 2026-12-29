@@ -66,7 +66,23 @@ internal fun rememberSky(owner: Long, paused: Boolean): AstralSession {
     val scope = rememberCoroutineScope()
     val session = remember(owner) { AstralSession((context.applicationContext as MatchoApplication).api,owner,scope) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(session) { onDispose { session.suspendRequests() } }
+    DisposableEffect(session, lifecycle) {
+        val prefs = context.getSharedPreferences(TipSettings.FILE, 0)
+        fun sync() {
+            session.moments = prefs.getBoolean("moments", true) &&
+                Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        }
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> sync() }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, _ -> sync() }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        lifecycle.addObserver(observer)
+        sync()
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+            lifecycle.removeObserver(observer)
+            session.suspendRequests()
+        }
+    }
     LaunchedEffect(session,paused,lifecycle) {
         if (paused) {
             session.suspendRequests()
@@ -409,7 +425,16 @@ internal fun AstralDock(
         while (true) {
             delay(kotlin.random.Random.nextLong(70_000, 140_000))
             if (session.mood.isBlank() && tip == null && !dragging && !tickling && !petting && !writing &&
-                session.finger == null) session.react(if (kotlin.random.Random.nextBoolean()) "dance" else "boogie")
+                session.finger == null) {
+                val personality = when (state?.sign) {
+                    0, 4, 8 -> "boogie"
+                    1, 5, 9 -> "boss"
+                    2, 6, 10 -> "giggle"
+                    else -> "dream"
+                }
+                session.react(if (session.canPlay) listOf("dance", "sneeze", personality).random()
+                    else if (kotlin.random.Random.nextBoolean()) "dance" else "boogie")
+            }
         }
     }
     LaunchedEffect(session.heartBurst) { if (session.heartBurst > 0) hearts++ }
@@ -489,7 +514,8 @@ internal fun AstralDock(
     val attention by animateFloatAsState(if (target != null || swiping || peek != null) 1f else 0f, spring(.8f, 200f), label = "Attention")
     val gaze = if (target != null || swiping || peek != null || attention > .02f) look else Float.NaN
     val props = remember(weather, hat, session.extra) { Ambience.props(weather, hat) + session.extra }
-    if (state != null && !state.hidden && !session.panel && !session.onPhoto) {
+    if (state != null && !state.hidden && !session.panel && !session.onPhoto &&
+        (openPeer == null || session.duoPeer != openPeer)) {
         val diameter = 60.dp
         // `reading` n'est plus activé par les gestes (25/12/2026) : elle reste opaque quand on touche l'écran.
         val opacity = animateFloatAsState(if (session.reading && !dragging && session.mood.isBlank()) .35f else 1f,
@@ -531,20 +557,24 @@ internal fun AstralDock(
                     var startX = 0f
                     var startY = 0f
                     val near = 64.dp.toPx()
+                    var started = 0L
+                    var distance = 0f
                     fun release() {
                         when {
                             tickling -> { tickling = false; cheer() }
                             petting -> endPet()
-                            dragging -> { px = if (px < .5f) 0f else 1f; dragging = false; session.react("land") }
+                            dragging -> { px = if (px < .5f) 0f else 1f; dragging = false; session.react(if (session.canPlay && distance > 180.dp.toPx() &&
+                                android.os.SystemClock.uptimeMillis() - started < 450) "dizzy" else "land") }
                         }
                         dragging = false
                     }
                     detectDragGestures(
-                        onDragStart = { startX = px; startY = py; rub.reset(); dragging = !petting },
+                        onDragStart = { started = android.os.SystemClock.uptimeMillis(); distance = 0f; startX = px; startY = py; rub.reset(); dragging = !petting },
                         onDragEnd = { release() },
                         onDragCancel = { release() }
                     ) { event, drag: Offset ->
                         event.consume()
+                        distance += drag.getDistance()
                         val turned = rub.move(drag.x, drag.y, event.uptimeMillis)
                         if (petting) return@detectDragGestures
                         if (rub.tickling) {

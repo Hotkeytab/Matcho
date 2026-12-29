@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adult_gate_title">Winek is for adults 18 and over</string>
+    <string name="adult_gate_missing">Enter your date of birth to continue. It can\'t be changed afterwards.</string>
+    <string name="adult_gate_minor">According to your date of birth, you are not 18 yet. Messages, friends, calls and meetings are unavailable. You can delete your account or log out.</string>
+    <string name="adult_gate_declare">Enter my date of birth</string>
+    <string name="adult_gate_delete">Delete my account</string>
+    <string name="adult_gate_delete_title">Delete your account?</string>
+    <string name="adult_gate_delete_body">Your account and profile will be permanently deleted. This can\'t be undone.</string>
+    <string name="adult_gate_delete_confirm">Delete</string>
+</resources>

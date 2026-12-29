@@ -3,4 +3,5 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="matcho_session.xml" />
     <exclude domain="sharedpref" path="matcho_alerts.xml" />
+    <exclude domain="sharedpref" path="duo_returns.xml" />
 </full-backup-content>

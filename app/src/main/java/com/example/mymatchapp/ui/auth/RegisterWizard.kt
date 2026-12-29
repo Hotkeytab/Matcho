@@ -132,7 +132,7 @@ fun RegisterWizard(
         0 -> USERNAME.matches(username.text) && EMAIL.matches(email.text.trim()) &&
             password.text.length >= 12 && passwordBytes <= 72
         1 -> firstName.text.isNotBlank() && lastName.text.isNotBlank() && PHONE.matches(phone.text.trim()) && gender.isNotEmpty()
-        else -> birthMillis != null && country.length == 2
+        else -> birthMillis?.let(::isAdult) == true && country.length == 2
     }
     val back: () -> Unit = { if (step == 0) onExit() else step -= 1 }
     BackHandler(enabled = !action.busy, onBack = back)
@@ -408,9 +408,13 @@ internal fun ageFrom(utcMillis: Long): Int {
     val birth = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMillis }
     val today = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
     var age = today.get(Calendar.YEAR) - birth.get(Calendar.YEAR)
-    if (today.get(Calendar.DAY_OF_YEAR) < birth.get(Calendar.DAY_OF_YEAR)) age--
+    val month = today.get(Calendar.MONTH) - birth.get(Calendar.MONTH)
+    if (month < 0 || (month == 0 && today.get(Calendar.DAY_OF_MONTH) < birth.get(Calendar.DAY_OF_MONTH))) age--
     return age
 }
+
+/** Même règle que le serveur : 18 ans révolus et date plausible (moins de 120 ans). */
+internal fun isAdult(utcMillis: Long): Boolean = ageFrom(utcMillis) in 18..120
 
 internal fun countryName(code: String): String =
     Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.getDefault()).ifBlank { code }

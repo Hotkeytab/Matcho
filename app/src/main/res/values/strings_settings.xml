@@ -5,8 +5,8 @@
     <string name="settings_phone_invalid">Numéro invalide</string>
     <string name="settings_video_meetings">Vidéo et rencontres</string>
     <string name="settings_birth_locked">Déjà déclarée : elle ne peut plus être modifiée.</string>
-    <string name="settings_birth_needed">Nécessaire pour débloquer la vidéo (18 ans révolus). Définitive une fois enregistrée.</string>
-    <string name="settings_birth_minor">La vidéo n\'ouvrira qu\'à 18 ans.</string>
+    <string name="settings_birth_needed">Nécessaire pour utiliser Winek (18 ans révolus). Définitive une fois enregistrée.</string>
+    <string name="settings_birth_minor">Winek est réservé aux 18 ans et plus.</string>
     <string name="settings_birth_final">%1$s · définitive une fois enregistrée</string>
     <string name="settings_confirm_birth_title">Confirmer ta date de naissance ?</string>
     <string name="settings_confirm_birth_body">%1$s — elle ne pourra plus être modifiée ensuite.</string>

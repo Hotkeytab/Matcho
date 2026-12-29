@@ -137,7 +137,7 @@ fun GoogleProfileScreen(
     var country by rememberSaveable { mutableStateOf(Locale.getDefault().country.takeIf { it.length == 2 } ?: "TN") }
     val badUsername = username.text.isNotEmpty() && !USERNAME.matches(username.text)
     val valid = USERNAME.matches(username.text) && firstName.text.isNotBlank() && lastName.text.isNotBlank() &&
-        gender.isNotEmpty() && birthMillis != null && country.length == 2
+        gender.isNotEmpty() && birthMillis?.let(::isAdult) == true && country.length == 2
     BackHandler(enabled = !action.busy, onBack = onCancel)
 
     AuthColumn(modifier) {

@@ -1,23 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Fond d'icône : dégradé de marque Matcho (indigo → bleu → océan). -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="0"
-                android:startY="0"
-                android:endX="108"
-                android:endY="108">
-                <item android:offset="0" android:color="@color/matcho_raspberry" />
-                <item android:offset="0.45" android:color="@color/matcho_raspberry_deep" />
-                <item android:offset="1" android:color="@color/matcho_ember" />
-            </gradient>
-        </aapt:attr>
-    </path>
-</vector>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="315"
+        android:startColor="@color/winek_icon_start"
+        android:centerColor="@color/winek_launch"
+        android:endColor="@color/winek_icon_end" />
+</shape>

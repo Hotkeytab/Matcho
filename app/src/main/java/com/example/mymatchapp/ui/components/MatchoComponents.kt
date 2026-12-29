@@ -62,6 +62,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import com.example.mymatchapp.ui.astral.canPlay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -126,7 +129,18 @@ fun MatchoMark(modifier: Modifier = Modifier, size: Dp = 88.dp) {
 /** Logo texte en dégradé de marque. */
 @Composable
 fun MatchoWordmark(modifier: Modifier = Modifier, style: TextStyle = LogoStyle) {
-    Text("winek", modifier = modifier, style = style.copy(brush = MaterialTheme.colorScheme.lettering))
+    val sky = com.example.mymatchapp.ui.astral.LocalSky.current
+    val secret = if (sky?.canPlay == true) Modifier.pointerInput(sky) {
+        var count = 0
+        var last = 0L
+        detectTapGestures {
+            val now = android.os.SystemClock.uptimeMillis()
+            count = if (now - last < 650) count + 1 else 1
+            last = now
+            if (count == 5) { sky.react("giggle"); count = 0 }
+        }
+    } else Modifier
+    Text("winek", modifier = modifier.then(secret), style = style.copy(brush = MaterialTheme.colorScheme.lettering))
 }
 
 // --- Boutons --------------------------------------------------------------------------------

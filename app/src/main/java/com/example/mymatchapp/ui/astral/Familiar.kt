@@ -171,20 +171,25 @@ internal fun FlatFamiliar(sign: Int, modifier: Modifier, egg: Boolean = false, m
                                         for (side in listOf(-1f,1f)) {
                                             val x = 15f*side + 4f*pose.gaze
                                             oval(Color(0xFFFA8A85),22f*side,9f,6f,3.5f)
-                                            if (mood=="sleep" || pose.blink || pose.yawn>.55f || pose.tuck>.5f || mood=="haha")
+                                            if (mood=="sleep" || mood=="purr" || (mood=="wink" && side>0 && pulse.value in .1f.. .7f) || pose.blink || pose.yawn>.55f || pose.tuck>.5f || mood=="haha")
                                                 stroke(ink,x,0f,7f,4.5f,if(mood=="haha") 192f else 12f,156f,3f)
                                             else {
                                                 oval(ink,x,0f,6.6f,if(mood=="wow") 10f else 8f)
                                                 dot(Color.White,x-2,-3f,2.6f)
                                                 dot(glow,x+2,3f,1.5f)
                                             }
+                                            if (mood=="miss") dot(Color.White,x+2f,3f,3.8f)
+                                            if (mood=="hide") oval(Color(0xFFFF5484),23f*side,9f,8f,5f)
                                             if (mood=="sad") oval(Color(0xFF53B6EF),x,12f+4*breath,2.5f,4f)
                                             if (mood=="angry") drawLine(ink,Offset(x-6f*side,-8f),Offset(x+5f*side,-13f),3f)
                                             if (item=="shades") dot(ink.copy(.9f),x,0f,10f)
                                         }
                                         if (item=="shades") drawLine(ink,Offset(-10f,0f),Offset(10f,0f),3f)
                                         oval(ink,0f,6f,3f,2f)
-                                        if (pose.yawn>.05f || mood=="wow") oval(ink,0f,14f,4f,if(mood=="wow") 5f else 6f*pose.yawn)
+                                        if (mood=="tease") {
+                                            oval(ink,0f,14f,7f,4f)
+                                            oval(Color(0xFFFF6187),2f,18f,4f,6f)
+                                        } else if (pose.yawn>.05f || mood=="wow") oval(ink,0f,14f,4f,if(mood=="wow") 5f else 6f*pose.yawn)
                                         else if (joy) {
                                             oval(ink,0f,14f,6f,4f+abs(pose.wag)*.06f)
                                             oval(Color(0xFFFF7984),0f,16f,4f,2f)

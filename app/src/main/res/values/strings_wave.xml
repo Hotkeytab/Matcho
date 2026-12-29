@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Même longueur d’onde : 30 questions, même ordre dans toutes les langues (le serveur transmet le numéro). -->
+<resources>
+    <string-array name="duo_wave_q">
+        <item>Café ou thé ?</item>
+        <item>Plage ou montagne ?</item>
+        <item>Chat ou chien ?</item>
+        <item>Sucré ou salé ?</item>
+        <item>Matin ou soir ?</item>
+        <item>Film ou série ?</item>
+        <item>Pizza ou couscous ?</item>
+        <item>Ville ou campagne ?</item>
+        <item>Été ou hiver ?</item>
+        <item>Livre ou podcast ?</item>
+        <item>Mer ou piscine ?</item>
+        <item>Sortir ou rester à la maison ?</item>
+        <item>Appel ou message ?</item>
+        <item>Voyage organisé ou aventure ?</item>
+        <item>Chocolat ou vanille ?</item>
+        <item>Lever ou coucher de soleil ?</item>
+        <item>Musique douce ou qui bouge ?</item>
+        <item>Jeux vidéo ou jeux de société ?</item>
+        <item>Avion ou train ?</item>
+        <item>Cuisiner ou restaurant ?</item>
+        <item>Photos ou souvenirs en tête ?</item>
+        <item>Sport ou sieste ?</item>
+        <item>Fleurs ou chocolats ?</item>
+        <item>Désert ou forêt ?</item>
+        <item>Pluie ou soleil ?</item>
+        <item>Selfie ou paysage ?</item>
+        <item>Brunch ou dîner ?</item>
+        <item>Lettre ou surprise ?</item>
+        <item>Danser ou chanter ?</item>
+        <item>Étoiles ou feux d’artifice ?</item>
+    </string-array>
+    <string-array name="duo_wave_a">
+        <item>☕ Café</item>
+        <item>🏖️ Plage</item>
+        <item>🐱 Chat</item>
+        <item>🍰 Sucré</item>
+        <item>🌅 Matin</item>
+        <item>🎬 Film</item>
+        <item>🍕 Pizza</item>
+        <item>🏙️ Ville</item>
+        <item>☀️ Été</item>
+        <item>📚 Livre</item>
+        <item>🌊 Mer</item>
+        <item>🎉 Sortir</item>
+        <item>📞 Appel</item>
+        <item>🗺️ Organisé</item>
+        <item>🍫 Chocolat</item>
+        <item>🌄 Lever</item>
+        <item>🎻 Douce</item>
+        <item>🎮 Vidéo</item>
+        <item>✈️ Avion</item>
+        <item>🧑‍🍳 Cuisiner</item>
+        <item>📸 Photos</item>
+        <item>🏃 Sport</item>
+        <item>💐 Fleurs</item>
+        <item>🏜️ Désert</item>
+        <item>🌧️ Pluie</item>
+        <item>🤳 Selfie</item>
+        <item>🥐 Brunch</item>
+        <item>💌 Lettre</item>
+        <item>💃 Danser</item>
+        <item>✨ Étoiles</item>
+    </string-array>
+    <string-array name="duo_wave_b">
+        <item>🍵 Thé</item>
+        <item>🏔️ Montagne</item>
+        <item>🐶 Chien</item>
+        <item>🥨 Salé</item>
+        <item>🌙 Soir</item>
+        <item>📺 Série</item>
+        <item>🥘 Couscous</item>
+        <item>🌾 Campagne</item>
+        <item>❄️ Hiver</item>
+        <item>🎧 Podcast</item>
+        <item>🏊 Piscine</item>
+        <item>🛋️ Maison</item>
+        <item>💬 Message</item>
+        <item>🎒 Aventure</item>
+        <item>🍦 Vanille</item>
+        <item>🌇 Coucher</item>
+        <item>🥁 Qui bouge</item>
+        <item>🎲 Société</item>
+        <item>🚆 Train</item>
+        <item>🍽️ Restaurant</item>
+        <item>🧠 Souvenirs</item>
+        <item>😴 Sieste</item>
+        <item>🍫 Chocolats</item>
+        <item>🌲 Forêt</item>
+        <item>☀️ Soleil</item>
+        <item>🏞️ Paysage</item>
+        <item>🍝 Dîner</item>
+        <item>🎁 Surprise</item>
+        <item>🎤 Chanter</item>
+        <item>🎆 Feux d’artifice</item>
+    </string-array>
+</resources>

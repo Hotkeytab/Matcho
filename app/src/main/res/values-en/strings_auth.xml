@@ -67,7 +67,7 @@
     <string name="gender_male">Man</string>
     <string name="gender_other">Other</string>
     <string name="register_birth_date">Date of birth</string>
-    <string name="register_under_18">You can sign up, but video will only open at 18.</string>
+    <string name="register_under_18">Winek is for adults 18 and over.</string>
     <plurals name="register_age">
         <item quantity="one">%d year old</item>
         <item quantity="other">%d years old</item>
@@ -102,6 +102,7 @@
     <string name="error_invalid">Invalid data.</string>
     <string name="error_credentials">Incorrect username, password or code.</string>
     <string name="error_forbidden">Access denied.</string>
+    <string name="error_suspended">Your account is suspended pending a review by the Winek team.</string>
     <string name="error_not_found">Not found.</string>
     <string name="error_minutes">%1$d min</string>
     <string name="error_hours_minutes">%1$d h %2$d min</string>

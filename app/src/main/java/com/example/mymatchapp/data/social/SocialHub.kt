@@ -106,6 +106,8 @@ class SocialHub(
     private val _inbox = MutableStateFlow<List<InboxItem>?>(null)
     val inbox: StateFlow<List<InboxItem>?> = _inbox.asStateFlow()
 
+    private val _friendMoments = kotlinx.coroutines.flow.MutableSharedFlow<Pair<Long, Boolean>>(extraBufferCapacity = 8)
+    internal val friendMoments = _friendMoments.asSharedFlow()
     private val _friends = MutableStateFlow(FriendGraph())
     val friends: StateFlow<FriendGraph> = _friends.asStateFlow()
 
@@ -131,6 +133,8 @@ class SocialHub(
      * Contacts en train d'écrire, avec l'heure (horloge du téléphone) où l'indicateur s'efface sans
      * nouveau signal. Seule la frappe est connue, jamais le texte.
      */
+    private val _petSignals = MutableSharedFlow<Pair<Long, String>>(extraBufferCapacity = 4)
+    internal val petSignals = _petSignals.asSharedFlow()
     private val _typing = MutableStateFlow<Map<Long, Long>>(emptyMap())
     val typing: StateFlow<Map<Long, Long>> = _typing.asStateFlow()
     private var typingJob: Job? = null
@@ -171,6 +175,7 @@ class SocialHub(
     private val friendsLock = Mutex()
     private var foreground = false
     @Volatile private var paused = false
+    @Volatile private var restricted = false
     internal val videoPaused get() = paused
 
     val myId: Long get() = session.tokens.value?.userId ?: 0
@@ -216,10 +221,17 @@ class SocialHub(
         reconcile()
     }
 
+    /** Compte sans majorité déclarée : le serveur refuse le social (403), on n'ouvre ni flux ni présence. */
+    fun setRestricted(value: Boolean) {
+        restricted = value
+        reconcile()
+    }
+
     /** Déconnexion : tout oublier. */
     @Synchronized
     fun reset() {
         paused = false
+        restricted = false
         liveJob?.cancel()
         liveJob = null
         presenceJob?.cancel()
@@ -252,20 +264,20 @@ class SocialHub(
     @Synchronized
     private fun reconcile() {
         val signedIn = session.tokens.value != null
-        val live = signedIn && !paused
+        val live = signedIn && !paused && !restricted
         if (live && liveJob?.isActive != true) {
             liveJob = scope.launch { runLive() }
         } else if (!live && liveJob != null) {
             liveJob?.cancel()
             liveJob = null
         }
-        val present = signedIn && !paused && foreground
+        val present = signedIn && !paused && !restricted && foreground
         if (present && presenceJob?.isActive != true) {
             presenceJob = scope.launch { presenceLoop() }
         } else if (!present && presenceJob != null) {
             presenceJob?.cancel()
             presenceJob = null
-            if (!paused && signedIn) scope.launch { runCatching { api.goOffline() } }
+            if (!paused && !restricted && signedIn) scope.launch { runCatching { api.goOffline() } }
         }
     }
 
@@ -329,7 +341,18 @@ class SocialHub(
                 }
             })
             awaitClose { source.cancel() }
-        }.collect { (type, data) -> if (type == "typing") onTyping(data) else onLiveEvent(type) }
+        }.collect { (type, data) ->
+            when {
+                type == "typing" -> onTyping(data)
+                type?.startsWith("pet-") == true -> {
+                    val peer = data.toLongOrNull() ?: return@collect
+                    if (openConversation == peer && peer in _friends.value.friends &&
+                        _inbox.value.orEmpty().none { it.peer == peer && it.muted })
+                        _petSignals.tryEmit(peer to type.removePrefix("pet-"))
+                }
+                else -> onLiveEvent(type)
+            }
+        }
     }
 
     // --- « En train d'écrire » ------------------------------------------------------------------
@@ -448,7 +471,7 @@ class SocialHub(
         _friends.value = graph
         val friends = graph.friends.toSet()
         fun MemberCard.current() = if (friend && id !in friends)
-            copy(friend = false, online = null, photoUrl = null) else this
+            copy(friend = false, online = null, photoUrl = null, pet = null) else this
         _members.update { members -> members.mapValues { it.value.current() } }
         _inbox.update { items -> items?.map { it.copy(card = it.card?.current()) } }
     }
@@ -476,7 +499,11 @@ class SocialHub(
         if (owner != myId) return@withLock
         if (friendsPrimed || remembered != null) {
             (graph.incoming - before.incoming.toSet()).forEach { id ->
+                _friendMoments.tryEmit(id to false)
                 alert(Alert.FriendRequest(id, cards[id]?.username ?: AppText.get(R.string.someone)))
+            }
+            graph.friends.filter { it in before.incoming || it in before.outgoing }.forEach {
+                _friendMoments.tryEmit(it to true)
             }
             // Nouvel ami sans invitation en cours de ma part ou de la sienne : like réciproque = match.
             (graph.friends - before.friends.toSet())

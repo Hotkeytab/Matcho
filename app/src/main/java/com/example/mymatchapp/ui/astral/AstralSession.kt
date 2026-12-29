@@ -16,7 +16,8 @@ internal data class Journey(
     val crystals: Int = 0, val visits: Int = 0, val sign: Int = 0, val mode: Int = 0,
     val weeklyTasks: Int = 0, val weeklyQuiz: Int = 0, val weeklyCare: Int = 0,
     val nickname: String = "", val destination: String = "", val equipped: String = "",
-    val hatched: Boolean = false, val hidden: Boolean = false, val showPet: Boolean = false,
+    val explainSharing: Boolean = false, val petGestures: Boolean = true,
+    val shareWithFriends: Boolean = false, val hatched: Boolean = false, val hidden: Boolean = false, val showPet: Boolean = false,
     val showBadge: Boolean = false, val privateLikes: Boolean = false, val intent: String = "",
     val arrival: Long = 0L, val departed: Long = -1L,
     val done: Set<String> = emptySet(), val explored: Set<String> = emptySet(),
@@ -87,6 +88,8 @@ internal class AstralSession(
     internal var shown by mutableStateOf("")
     internal var wearing by mutableStateOf<Set<String>>(emptySet())
     internal var looking by mutableFloatStateOf(Float.NaN)
+    var duoPeer by mutableStateOf<Long?>(null)
+    var moments by mutableStateOf(false)
     var paused = false
     private var request: Job? = null
     private var animation: Job? = null

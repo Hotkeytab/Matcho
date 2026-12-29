@@ -32,8 +32,16 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
-/** Erreur HTTP du backend, avec son vrai code (400, 401, 404, 409, 429, 503...). */
-class ApiException(val code: Int, val details: List<String> = emptyList(), val retrySeconds: Long? = null) :
+/**
+ * Erreur HTTP du backend, avec son vrai code (400, 401, 404, 409, 429, 503...). [restriction] reprend
+ * l'en-tête X-Matcho-Restriction d'un 403 (« adult », « suspended »).
+ */
+class ApiException(
+    val code: Int,
+    val details: List<String> = emptyList(),
+    val retrySeconds: Long? = null,
+    val restriction: String? = null,
+) :
     IOException("HTTP $code${if (details.isEmpty()) "" else ": " + details.joinToString()}")
 
 /**
@@ -83,6 +91,11 @@ class MatchoApi(
     }
 
     suspend fun me(): Me = get("/api/me", Me.serializer())
+
+    /** Supprime définitivement son propre compte (204). Le serveur révoque aussi toutes ses sessions. */
+    suspend fun deleteAccount(owner: Long) {
+        send("DELETE", "/api/users/$owner", owner = owner)
+    }
 
     internal suspend fun profileForComparison(owner: Long): ByteArray = authorized(owner) { jwt ->
         execute("GET", "/api/photo/$owner", null, jwt, emptyMap()) { it.body.bytes() }
@@ -445,6 +458,7 @@ class MatchoApi(
             if (!response.isSuccessful) throw ApiException(
                 response.code, parseErrors(response.body.string()),
                 response.header("Retry-After")?.toLongOrNull()?.takeIf { it > 0 },
+                response.header("X-Matcho-Restriction"),
             )
             read(response)
         }

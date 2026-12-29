@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.graphicsLayer
+import com.example.mymatchapp.ui.astral.canPlay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -110,10 +112,20 @@ fun MemberAvatar(
             }
         }
         if (online) {
+            val pulse = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
+            val effects = com.example.mymatchapp.ui.astral.LocalSky.current?.canPlay == true
+            androidx.compose.runtime.LaunchedEffect(effects) {
+                pulse.snapTo(1f)
+                if (effects) repeat(2) {
+                    pulse.animateTo(1.15f, androidx.compose.animation.core.tween(450))
+                    pulse.animateTo(1f, androidx.compose.animation.core.tween(450))
+                }
+            }
             Box(
                 Modifier
                     .align(Alignment.BottomEnd)
                     .size(size * 0.26f)
+                    .graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(2.dp)

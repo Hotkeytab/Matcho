@@ -57,6 +57,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.repeatOnLifecycle
+import com.example.mymatchapp.ui.astral.canPlay
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -301,8 +303,24 @@ fun ChatScreen(
     }
     BackHandler(onBack = onBack)
 
+    val companion = com.example.mymatchapp.ui.astral.LocalSky.current
+    val duo = isFriend && companion?.canPlay == true && companion.sky?.state?.shareWithFriends == true
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var sharedPet by remember(vm, duo) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(vm, duo, lifecycle) {
+        if (duo) lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            try {
+                while (true) {
+                    sharedPet = vm.sharedPet()
+                    delay(30_000)
+                }
+            } finally { sharedPet = null }
+        }
+    }
     ChatContent(
-        state = state.copy(canWrite = isFriend && state.canWrite),
+        state = state.copy(canWrite = isFriend && state.canWrite, peer = state.peer?.copy(pet = sharedPet)),
+        petSignals = vm.petSignals,
+        sendGesture = vm::sendGesture,
         myId = vm.myId,
         onSelfie = onSelfie,
         recordingLevel = level,
@@ -396,6 +414,8 @@ fun ChatContent(
     onVoiceCall: () -> Unit = {},
     onComplimentSent: () -> Unit = {},
     conversationPeer: Long? = state.peer?.id,
+    petSignals: kotlinx.coroutines.flow.Flow<Pair<Long,String>> = kotlinx.coroutines.flow.emptyFlow(),
+    sendGesture: (suspend (String) -> Unit)? = null,
     /** Message ciblé : sa bulle s'assombrit brièvement deux fois (comme Messenger). */
     focusedId: Long? = null,
     onSelfie: (() -> Unit)? = null,
@@ -681,6 +701,11 @@ fun ChatContent(
             }
         }
 
+        if (sky != null && conversationPeer != null) {
+            ChatMoments(sky, state, conversationPeer, giftSheet || viewer != null,
+                listState.firstVisibleItemIndex > 0 || listState.isScrollInProgress,
+                petSignals, sendGesture, myId)
+        }
         if (giftSheet && state.canWrite) {
             GiftSheet(state.gifts, state.balance, peerName, onPick = {
                 giftSheet = false
@@ -710,6 +735,16 @@ fun ChatContent(
                         )
                     }
                 }
+            }
+        }
+        val celebration = state.celebrationQueue.firstOrNull().takeIf { state.celebratingGift == null }
+        val own = sky?.sky?.state
+        val other = state.peer?.takeIf { it.friend }?.pet
+        if ((state.celebratingGift != null || celebration != null) && sky?.canPlay == true &&
+            own?.shareWithFriends == true && other != null && other in 0..11 && state.canWrite && !state.recording) {
+            key(celebration?.messageId, state.celebratingGift) {
+                GiftDelivery(own.sign, other, celebration?.mine ?: true, celebration?.compliment == true,
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp))
             }
         }
         viewer?.let { item ->

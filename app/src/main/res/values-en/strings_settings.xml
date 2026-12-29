@@ -5,8 +5,8 @@
     <string name="settings_phone_invalid">Invalid number</string>
     <string name="settings_video_meetings">Video and encounters</string>
     <string name="settings_birth_locked">Already declared: it can no longer be changed.</string>
-    <string name="settings_birth_needed">Required to unlock video (18 or older). Final once saved.</string>
-    <string name="settings_birth_minor">Video will only open at 18.</string>
+    <string name="settings_birth_needed">Required to use Winek (18 or older). Final once saved.</string>
+    <string name="settings_birth_minor">Winek is for adults 18 and over.</string>
     <string name="settings_birth_final">%1$s · final once saved</string>
     <string name="settings_confirm_birth_title">Confirm your date of birth?</string>
     <string name="settings_confirm_birth_body">%1$s — it can’t be changed afterwards.</string>

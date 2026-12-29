@@ -99,6 +99,8 @@ private fun Settings(session: AstralSession,s: Journey) {
             Switch(on,{session.act(op,if(it) "1" else "0")},enabled=!session.busy)
         }
     }
+    toggle(stringResource(R.string.moments_share),s.shareWithFriends,"shareWithFriends")
+    if (s.shareWithFriends) toggle(stringResource(R.string.duo_gestures),s.petGestures,"petGestures")
     toggle(stringResource(R.string.companion_hide),s.hidden,"hidden")
     toggle(stringResource(R.string.companion_show_badge),s.showBadge,"showBadge")
     toggle(stringResource(R.string.companion_show_likes),!s.privateLikes,"visibility")
@@ -124,6 +126,11 @@ private fun Settings(session: AstralSession,s: Journey) {
             }
             Switch(on, null)
         }
+    }
+    var moments by remember { mutableStateOf(prefs.getBoolean("moments", true)) }
+    local(stringResource(R.string.moments_title), stringResource(R.string.moments_detail), moments) {
+        moments = it
+        prefs.edit().putBoolean("moments", it).apply()
     }
     local(stringResource(R.string.companion_tips), stringResource(R.string.companion_tips_detail), tips) {
         tips = it; TipSettings.setTips(prefs, it)
